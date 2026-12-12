@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#d97757">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>THE BOOK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div id="intro" role="dialog" aria-modal="true" aria-label="THE BOOK intro" hidden>
+<button type="button" id="introSkip">Skip intro</button>
+<div class="itick" aria-hidden="true"><div class="itrack" id="itrack"></div></div>
+<div class="istage">
+<div class="scn" id="sc0"><div class="big">Every game.</div><div class="sub">NFL &middot; CFB &middot; CBB &middot; NBA &middot; MLB</div></div>
+<div class="scn" id="sc1"><div class="chips2"><span>-110</span><span>+150</span><span>O 48.5</span><span>-3.5</span><span>+240</span><span>U 215</span></div><div class="big">Every line.</div><div class="sub">Sharp prices, a little better for you.</div></div>
+<div class="scn" id="sc2"><svg class="ilogo" width="76" height="84" viewBox="0 0 200 220" aria-hidden="true"><use href="#logo"/></svg><div class="big">One book.</div></div>
+<div class="scn" id="sc3"><div class="icard"><div class="irow"><span>BYU</span><b id="iA">0</b></div><div class="irow"><span>Texas</span><b id="iB">0</b></div><div class="ibet">Your pick: BYU -3.5 <em id="iRes">live</em></div></div><div class="big">Make the call. Watch it play.</div></div>
+<div class="scn" id="sc4"><div class="word">THE BOOK</div><div class="sub">Make your call.</div><button type="button" class="pri" id="introGo">Enter</button></div>
+</div>
+<div class="iprog" aria-hidden="true"><i id="iprog"></i></div>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="logo" viewBox="0 0 200 220"><path d="M100 8 180 30v80c0 50-35 82-80 102-45-20-80-52-80-102V30z" fill="#ffffff" stroke="#1f1e1d" stroke-width="7" stroke-linejoin="round"/>
+<path d="M100 82C84 70 62 66 42 70v66c20-4 42 0 58 12z" fill="#d97757"/><path d="M100 82c16-12 38-16 58-12v66c-20-4-42 0-58 12z" fill="#c2603f"/>
+<g stroke="#ffffff" stroke-width="2.5" fill="none" stroke-linecap="round"><path d="M54 86c12-2 28 0 38 6M54 100c12-2 28 0 38 6M54 114c12-2 28 0 38 6"/><path d="M146 86c-12-2-28 0-38 6M146 100c-12-2-28 0-38 6M146 114c-12-2-28 0-38 6"/></g>
+<path d="M93 72h14v100l-7-9-7 9z" fill="#1f1e1d"/>
+<path d="M100 28l4 8h-8z" fill="#d97757"/></symbol></defs></svg>
+
+<div class="pretend"><b>Demo</b> · play credits only. No real money is used or moves on this site.</div>
+<header>
+<div class="top">
+<div class="logo"><svg width="34" height="37" viewBox="0 0 200 220" aria-hidden="true"><use href="#logo"/></svg>
+<div><h1>THE BOOK</h1><small id="modeTag">Private book · friends only</small></div></div>
+<div class="kpis" id="kpis" hidden></div>
+</div>
+<nav aria-label="Sections" id="nav" hidden>
+<a href="#god">God mode</a><a href="#hedge" id="hedgeTab">Hedge desk</a><a href="#board">Games</a><a href="#bets">Bets</a><a href="#people">Balances</a><a href="#funds">Funds</a><a href="#dues">Weekly dues</a><a href="#mine" id="mineTab">My bets</a>
+<span class="navend"><button type="button" class="sm" id="modeBtn" hidden>Preview player view</button><button type="button" class="sm" id="outBtn">Sign out</button></span>
+</nav>
+</header>
+
+<main id="authBox" hidden>
+<div class="authwrap">
+<form class="card" id="inF">
+<h2 style="margin:0">Sign in</h2>
+<div><label for="inEmail">Email</label><input id="inEmail" type="email" autocomplete="email" required></div>
+<div><label for="inPass">Password</label><input id="inPass" type="password" autocomplete="current-password" required></div>
+<p class="err" id="inErr" role="alert"></p>
+<div class="row" style="justify-content:space-between"><button type="button" class="link" id="forgotBtn">Forgot password?</button><button class="pri" type="submit">Sign in</button></div>
+<p class="note" style="margin:0">New here? <button type="button" class="link" data-auth="up">Create an account</button></p>
+</form>
+<form class="card" id="upF" hidden>
+<h2 style="margin:0">Create your account</h2>
+<p class="note" style="margin:0"><strong>Demo credits.</strong> You start with <span class="joinAmt">play credits</span> to bet with. Nothing here is real money, and nobody pays or collects anything.</p>
+<div><label for="upName">Your name (shown to the book owner)</label><input id="upName" maxlength="30" autocomplete="nickname" required></div>
+<div><label for="upEmail">Email</label><input id="upEmail" type="email" autocomplete="email" required></div>
+<div><label for="upPass">Password (at least 6 characters)</label><input id="upPass" type="password" minlength="6" autocomplete="new-password" required></div>
+<p class="err" id="upErr" role="alert"></p>
+<div class="row"><button type="button" data-auth="in">Back to sign in</button><button class="pri" type="submit">Create account</button></div>
+</form>
+<form class="card" id="fpF" hidden>
+<h2 style="margin:0">Reset your password</h2>
+<p class="note" style="margin:0">Enter your email and we'll send a link to set a new password. Check spam if it doesn't arrive in a few minutes.</p>
+<div><label for="fpEmail">Email</label><input id="fpEmail" type="email" autocomplete="email" required></div>
+<p class="err" id="fpErr" role="alert"></p>
+<div class="row"><button type="button" data-auth="in">Back to sign in</button><button class="pri" type="submit">Send reset link</button></div>
+</form>
+</div>
+</main>
+
+<div id="gate" class="empty" style="max-width:640px;margin:40px auto">Loading THE BOOK…</div>
+<main id="app" hidden>
+<p id="status">Connecting to the book…</p>
+
+<section id="v-join" hidden>
+<form class="card" id="joinF" style="display:grid;gap:12px;max-width:520px;margin:20px auto">
+<h2 style="margin:0">Finish setting up</h2>
+<p class="note" style="margin:0"><strong>Demo credits.</strong> You start with <span class="joinAmt"></span> to bet with. Nothing here is real money.</p>
+<div><label for="jName">Your name</label><input id="jName" required maxlength="30" autocomplete="nickname"></div>
+<p class="err" id="jErr"></p>
+<div class="row"><button class="pri" type="submit">Get my credits</button></div>
+</form>
+</section>
+
+<section id="v-funds" hidden>
+<div class="kgrid" id="fundK"></div>
+<form class="card" id="fundF" style="display:grid;gap:12px;margin:12px 0"><h3 style="margin:0">Add or remove credits</h3>
+<div class="g2"><div><label for="fWho">Player</label><select id="fWho"></select></div><div><label for="fAmt">Amount (credits, use a minus to remove)</label><input id="fAmt" type="number" step="0.01" inputmode="decimal" required></div></div>
+<div><label for="fNote">Note</label><input id="fNote" maxlength="80" placeholder="Top-up, promo credit, correction…"></div>
+<p class="err" id="fErr"></p><div class="row"><button class="pri" type="submit">Post to account</button></div></form>
+<h2 id="fundH">Account</h2>
+<div class="card scroll" style="padding:4px 12px"><table class="stack"><thead id="fundHead"></thead><tbody id="fundR"></tbody></table></div>
+<h2>Deposits and withdrawals</h2>
+<div class="card scroll" style="padding:4px 12px"><table class="stack"><thead><tr><th>When</th><th>Who</th><th class="n">Amount</th><th>Note</th></tr></thead><tbody id="fundL"></tbody></table></div>
+<p class="note" id="fundN"></p>
+</section>
+
+<section id="v-help" hidden>
+<h2 style="margin-top:20px">Help center</h2>
+<div class="two" style="align-items:start">
+<div>
+<div class="card" id="h-start"><h3>Getting started</h3>
+<ol class="steps"><li>Open <strong>Games</strong> and pick a league. Lines show spread, total and moneyline for each game that has not started.</li><li>Tap a price to open the bet slip, enter your stake and place the bet. It is held against your balance.</li><li>Follow it under <strong>My bets</strong>. When the game is final the bet settles itself and your <strong>Funds</strong> update.</li></ol></div>
+<h3 style="margin:22px 0 8px" id="h-faq">Frequently asked questions</h3>
+<div class="faq" id="faqList"></div>
+</div>
+<div>
+<div class="card" id="h-calc"><h3>Bet calculator</h3>
+<div class="g2"><div><label for="cOdds">American odds</label><input id="cOdds" placeholder="-110 or +150" inputmode="numeric"></div><div><label for="cStake">Stake (credits)</label><input id="cStake" type="number" min="0" step="0.01" inputmode="decimal" value="100"></div></div>
+<div class="kgrid" id="calcOut" style="margin-top:12px"></div></div>
+<div class="card" id="h-rules" style="margin-top:12px"><h3>House rules</h3><ol class="steps" id="rulesList"></ol></div>
+<div class="card" id="h-resp" style="margin-top:12px"><h3>Responsible play</h3>
+<p style="margin:0 0 8px">This site uses demo credits only and no real money changes hands. Treat it that way: set a limit, step away when it stops being fun, and never bet money you cannot afford to lose anywhere else.</p>
+<p class="note" style="margin:0">If gambling is causing problems for you or someone you know, the National Problem Gambling Helpline (US) is free and confidential at 1-800-522-4700, or chat at ncpgambling.org.</p></div>
+<div class="card" id="h-contact" style="margin-top:12px"><h3>Contact support</h3>
+<p class="note" style="margin:0 0 10px">Send a message to the book owner about a bet, your account, a correction or a dispute. Check the questions on this page first for quick answers.</p>
+<label for="supQ">Your message</label><textarea id="supQ" rows="3" maxlength="600" placeholder="For example: game 1042 was postponed, what happens to my bet?"></textarea>
+<div class="row" style="margin-top:8px"><button class="pri" type="button" id="supGo">Send to the book owner</button></div>
+<div id="supA" class="supa" hidden></div>
+<div id="supMine"></div></div>
+</div></div>
+</section>
+
+<section id="v-mine" hidden>
+<div class="kgrid" id="mineK"></div>
+<h2>My bets</h2>
+<div class="card scroll" style="padding:4px 12px"><table class="stack"><thead><tr><th>#</th><th>Game</th><th>My pick</th><th class="n">I risk / win</th><th>Status</th><th></th></tr></thead><tbody id="mineR"></tbody></table></div>
+<p class="note">Demo credits only. Once a bet is placed it can't be changed and there is no cash out. You can cancel it only before the game starts. Bets settle themselves from the final score. You can only see your own bets.</p>
+</section>
+
+<section id="v-god" hidden>
+<div class="kgrid" id="godK"></div>
+<div class="two" style="margin-top:16px">
+<div class="card"><h2 style="margin-top:0">House exposure by game</h2><div class="scroll"><table class="stack"><thead><tr><th>Game</th><th class="n">Bets</th><th class="n">House can lose</th><th class="n">House can win</th></tr></thead><tbody id="expo"></tbody></table></div></div>
+<div class="card"><h2 style="margin-top:0">Latest activity</h2><div id="feed"></div></div>
+</div>
+<div class="two" style="margin-top:16px">
+<div class="card"><h2 style="margin-top:0">Support inbox</h2><div id="inbox"></div></div>
+<div class="card" id="alertCard"><h2 style="margin-top:0">Phone alerts</h2><div id="alertInfo"></div></div>
+</div>
+<h2>Every player</h2>
+<div class="card scroll" style="padding:4px 12px"><table class="stack"><thead><tr><th>Name</th><th class="n">Bets</th><th class="n">Open</th><th class="n">At risk</th><th class="n">vs House</th><th class="n">vs Friends</th><th class="n">Total net</th><th class="n">Dues owed</th><th>Last bet</th><th></th></tr></thead><tbody id="godP"></tbody></table></div>
+<h2>Promo odds</h2>
+<form class="card" id="promoF" style="display:grid;gap:12px">
+<p class="note" style="margin:0">Override the lines on an upcoming game for a promotion. Friends see your numbers (marked promo) instead of the DraftKings line until you clear it. Bets already placed keep the odds they were made at.</p>
+<div><label for="pG">Game</label><select id="pG"></select></div>
+<div class="g2"><div><label for="pSp">Home spread (home team, e.g. -3.5)</label><input id="pSp" type="number" step="0.5" inputmode="decimal"></div><div><label for="pOu">Total</label><input id="pOu" type="number" step="0.5" inputmode="decimal"></div></div>
+<div class="g2"><div><label for="pAso">Away spread odds</label><input id="pAso" placeholder="-110"></div><div><label for="pHso">Home spread odds</label><input id="pHso" placeholder="-110"></div></div>
+<div class="g2"><div><label for="pOo">Over odds</label><input id="pOo" placeholder="-110"></div><div><label for="pUo">Under odds</label><input id="pUo" placeholder="-110"></div></div>
+<div class="g2"><div><label for="pAml">Away moneyline</label><input id="pAml" placeholder="+150"></div><div><label for="pHml">Home moneyline</label><input id="pHml" placeholder="-180"></div></div>
+<p class="err" id="pErr"></p>
+<div class="row"><button type="button" id="pClear">Clear promo</button><button class="pri" type="submit">Save promo</button></div>
+<div id="pList"></div>
+</form>
+<h2>House controls</h2>
+<form class="card" id="cfgF" style="display:grid;gap:12px">
+<div><label for="cPause">Betting against the house</label><select id="cPause"><option value="open">Open</option><option value="paused">Paused (no new house bets)</option></select></div>
+<div><label for="cMembers">Members, comma separated</label><input id="cMembers" placeholder="Josh, Sam, Alex, Jordan"></div>
+<div class="g2">
+<div><label for="cBank">Book starting bankroll (credits)</label><input id="cBank" type="number" min="0" step="1" inputmode="decimal"></div>
+<div><label for="cMax">Max house payout per bet (credits)</label><input id="cMax" type="number" min="0" step="1" inputmode="decimal" placeholder="No limit"></div>
+</div>
+<div class="g2">
+<div><label for="cBoost">Customer boost over DraftKings (%)</label><input id="cBoost" type="number" min="0" max="10" step="0.1" inputmode="decimal"></div><div><label for="cPlay">Credits each new friend starts with (credits)</label><input id="cPlay" type="number" min="1" step="1" inputmode="decimal"></div>
+</div>
+<div class="g2">
+<div><label for="cAmt">Dues per person per week (credits)</label><input id="cAmt" type="number" min="0" step="0.01" inputmode="decimal"></div>
+<div><label for="cStart">Dues start week (any day in it)</label><input id="cStart" type="date"></div>
+</div>
+<p class="err" id="cErr"></p>
+<div class="row"><button class="pri" type="submit">Save settings</button></div>
+</form>
+</section>
+
+<section id="v-hedge" hidden>
+<div class="card" id="hdBanner" style="margin-top:8px"></div>
+<div class="kgrid" id="hdK"></div>
+<h2>Needs hedging</h2>
+<p class="note" style="margin-top:-6px">Place the same side yourself at an outside sportsbook (your own account and money), then log it here. The edge is what you keep if your friend's bet wins. If it loses, your friend covers the outside stake, so the outside loss nets to zero.</p>
+<div class="card scroll" style="padding:4px 12px"><table class="stack"><thead><tr><th>#</th><th>Friend's bet</th><th>Starts</th><th class="n">Friend risks / wins</th><th>Best known outside price</th><th>Outside book and odds</th><th></th></tr></thead><tbody id="hdQ"></tbody></table></div>
+<h2>Hedged bets</h2>
+<div class="card scroll" style="padding:4px 12px"><table class="stack"><thead><tr><th>#</th><th>Friend's bet</th><th>Outside</th><th class="n">Outside stake</th><th>Status</th><th class="n">Your result</th></tr></thead><tbody id="hdD"></tbody></table></div>
+<p class="note">Your result = what the outside bet returns minus what you owe your friend if they win. A friend's loss nets to 0 for you once their stake is covered. The DraftKings price is shown as a starting point; use the odds you actually see at the site.</p>
+</section>
+
+<section id="v-board" hidden>
+<div class="bar">
+<div class="chips" id="lgChips"></div>
+<button class="pri" type="button" id="customBtn">Custom bet</button>
+</div>
+<div id="bankCard" class="card" style="margin-bottom:12px"></div>
+<div id="board"><div class="empty">Loading games…</div></div>
+<p class="note" id="boardNote">Tap a line to put a bet on the slip. Prices are DraftKings lines with a small boost for customers, refreshed every few minutes. A house promo (marked promo) replaces the line. Scores update live. Live games are closed for betting. Bets settle themselves at the final score.</p>
+</section>
+
+<section id="v-bets" hidden>
+<div class="bar">
+<h2 style="margin:0">All bets</h2>
+<div class="chips">
+<select id="fStatus" aria-label="Filter by status" style="width:auto"><option value="">All statuses</option><option>Open</option><option>Won</option><option>Lost</option><option>Push</option><option>Disputed</option><option>Cancelled</option></select>
+<input id="fText" type="search" placeholder="Search names, teams, terms" aria-label="Search" style="width:auto;min-width:12em">
+</div>
+</div>
+<div class="card scroll" style="padding:4px 12px"><table class="stack">
+<thead><tr><th>#</th><th>Date</th><th>Matchup</th><th>Terms</th><th class="n">Stakes</th><th>Resolves</th><th>Status</th><th></th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<p class="note">Once placed, a bet's terms, line, odds and stakes can't be changed, and there is no cash out. Only the result can be recorded (automatically from the final score), or a bet disputed. A bet can be cancelled only before its game starts. Nothing is ever deleted.</p>
+</section>
+
+<section id="v-people" hidden>
+<div class="two">
+<div class="card"><h2 style="margin-top:0">Net balances</h2><div class="bars" id="bars"></div></div>
+<div class="card"><h2 style="margin-top:0">To square up</h2><div class="pays" id="pays"></div><p class="note">Fewest payments that clear every settled bet. Payments to or from The Book go through whoever holds the bankroll. Dues are tracked separately.</p></div>
+</div>
+<h2>Record by person</h2>
+<div class="card scroll" style="padding:4px 12px"><table class="stack">
+<thead><tr><th>Name</th><th class="n">Bets</th><th class="n">W-L-P</th><th class="n">Open</th><th class="n">At risk</th><th class="n">Wagered</th><th class="n">Net</th><th class="n">Dues owed</th></tr></thead>
+<tbody id="prow"></tbody></table></div>
+</section>
+
+<section id="v-dues" hidden>
+<div class="bar"><h2 style="margin:0">Weekly dues</h2><div class="chips"><button class="sm" type="button" id="prevW">Earlier weeks</button><button class="sm" type="button" id="nextW">Later weeks</button></div></div>
+<div class="card scroll" style="padding:4px 12px"><table class="dues" id="duesT"></table></div>
+<p class="note" id="duesNote"></p>
+</section>
+</main>
+
+<footer id="foot"><div class="fin"><div><strong>THE BOOK</strong><div class="note">Demo environment. Play credits only. No real money is wagered, deposited or paid out.</div></div>
+<nav aria-label="Footer"><a href="#help" data-go="h-faq">Help</a><a href="#help" data-go="h-rules">House rules</a><a href="#help" data-go="h-calc">Calculator</a><a href="#help" data-go="h-resp">Responsible play</a><a href="#help" data-go="h-contact">Contact support</a><a href="#" data-intro>Watch intro</a></nav></div></footer>
+
+<dialog id="dSlip"><form id="fSlip">
+<h2 style="margin:0" id="slipT">Bet slip</h2>
+<div class="slipsel" id="slipSel" hidden><span id="slipGame"></span><b id="slipPick"></b></div>
+<div id="customF" style="display:grid;gap:12px">
+<div><label for="sTerms">Exact terms (what the bettor says will happen)</label><textarea id="sTerms" rows="2"></textarea></div>
+</div>
+<div id="lineF"><label for="sLine">Line</label><input id="sLine" type="number" step="0.5" inputmode="decimal"></div>
+<div class="g2" id="abF">
+<div><label for="sA">Bettor (takes this side)</label><input id="sA" list="people" required autocomplete="off"></div>
+<div><label for="sB">Against</label><input id="sB" list="people" required autocomplete="off" value="The Book"></div>
+</div>
+<div class="g2">
+<div><label for="sSA">Bettor risks (credits)</label><input id="sSA" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
+<div><label for="sSB">Against risks (credits)</label><input id="sSB" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
+</div>
+<div class="g2">
+<div><label for="sOdds">Odds</label><input id="sOdds" placeholder="Even"></div>
+<div><label for="sDue">Resolves</label><input id="sDue" required></div>
+</div>
+<div id="mktF"><label for="sMkt">Market link, optional (Kalshi, Polymarket…)</label><input id="sMkt" type="url" placeholder="https://kalshi.com/markets/…"></div>
+<p class="note" id="sCap"></p>
+<p class="err" id="sErr"></p>
+<div class="row"><button type="button" data-close>Cancel</button><button class="pri" type="submit" id="sGo">Place bet</button></div>
+</form></dialog>
+
+<dialog id="dAct"><form id="fAct">
+<h2 style="margin:0" id="aT"></h2>
+<p id="aTerms" class="muted" style="margin:0"></p>
+<div id="aBody"></div>
+<p class="err" id="aErr"></p>
+<div class="row"><button type="button" data-close>Close</button><button class="pri" type="submit" id="aGo">Save</button></div>
+</form></dialog>
+<dialog id="dGame" style="width:min(820px,96vw)"><div style="padding:20px;display:grid;gap:14px"><div id="gBody"></div><div class="row"><button type="button" data-close>Close</button></div></div></dialog>
+<datalist id="people"></datalist>
+<script type="module" src="app.js"></script>
+</body></html>

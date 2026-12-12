@@ -1,0 +1,22 @@
+{
+  "name": "thebook",
+  "version": "1.0.0",
+  "scripts": {
+    "emu": "firebase emulators:start --only auth,firestore,hosting --project demo-thebook",
+    "test": "firebase emulators:exec --only auth,firestore --project demo-thebook \"node --test tests/*.test.mjs\"",
+    "sync": "node job/sync.mjs",
+    "build": "esbuild web/src/firebase.js --bundle --format=esm --minify --outfile=web/vendor/firebase.js"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "esbuild": "^0.28.2",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^15.39.0",
+    "playwright-core": "^1.66.0"
+  },
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "firebase-admin": "^14.6.0"
+  }
+}

@@ -1,0 +1,143 @@
+rules_version = '2';
+
+// THE BOOK: play credits only. All money fields are integer cents ("C" suffix).
+// Players can only see their own data. Bets are checked here against the book's
+// line sheet (lines/{gameId}), which only the scheduled job and the admin write.
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function isAdmin() { return signedIn() && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
+    function doc(p) { return /databases/$(db)/documents/$(p); }
+    function userPath(u) { return /databases/$(db)/documents/users/$(u); }
+    function betPath(b) { return /databases/$(db)/documents/bets/$(b); }
+    function bkPath() { return /databases/$(db)/documents/config/bk; }
+    function cfg() { return get(/databases/$(db)/documents/config/public).data; }
+    function house() { return get(/databases/$(db)/documents/config/house).data; }
+    function changedOnly(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function avail(u) { return u.startC + u.adjC + u.netC - u.heldC; }
+    function str(v, max) { return v is string && v.size() <= max; }
+
+    // ---------- admin marker (written only by the server job) ----------
+    match /admins/{uid} {
+      allow read: if signedIn() && me() == uid;
+      allow write: if false;
+    }
+
+    // ---------- settings ----------
+    match /config/public { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /config/house  { allow read, write: if isAdmin(); }
+    match /config/bk {
+      // exposureC = open house liability, netC = settled house result
+      allow read, write: if isAdmin();
+      allow update: if signedIn() && !isAdmin()
+        && changedOnly(['exposureC', 'lastBet'])
+        && bkBetOk(request.resource.data.lastBet);
+    }
+    function bkBetOk(id) {
+      let after = getAfter(betPath(id)).data;
+      let d = request.resource.data.exposureC - resource.data.exposureC;
+      return after.uid == me() && (
+        (!exists(betPath(id)) && after.status == 'Open' && d == after.winC) ||
+        (exists(betPath(id)) && get(betPath(id)).data.status == 'Open'
+          && after.status == 'Cancelled' && d == -after.winC));
+    }
+
+    // ---------- player accounts ----------
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && me() == uid);
+      allow write: if isAdmin();
+      allow create: if signedIn() && me() == uid && !isAdmin() && newUserOk();
+      allow update: if signedIn() && me() == uid && !isAdmin() && (
+        (changedOnly(['name']) && nameOk(request.resource.data.name)) ||
+        (changedOnly(['heldC', 'lastBet']) && userBetOk(request.resource.data.lastBet)));
+    }
+    function nameOk(n) { return n is string && n.size() >= 1 && n.size() <= 30 && n.lower() != 'the book'; }
+    function newUserOk() {
+      let u = request.resource.data;
+      return u.keys().hasOnly(['name', 'email', 'startC', 'adjC', 'netC', 'heldC', 'at'])
+        && nameOk(u.name) && str(u.email, 120)
+        && u.startC == cfg().playC && u.adjC == 0 && u.netC == 0 && u.heldC == 0
+        && u.at == request.time;
+    }
+    function userBetOk(id) {
+      let after = getAfter(betPath(id)).data;
+      let d = request.resource.data.heldC - resource.data.heldC;
+      return after.uid == me() && (
+        (!exists(betPath(id)) && after.status == 'Open' && d == after.riskC && avail(request.resource.data) >= 0) ||
+        (exists(betPath(id)) && get(betPath(id)).data.status == 'Open'
+          && after.status == 'Cancelled' && d == -after.riskC));
+    }
+
+    // ---------- bets ----------
+    match /bets/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
+      allow write: if isAdmin();
+      allow create: if signedIn() && !isAdmin() && playerBetOk(id);
+      allow update: if signedIn() && !isAdmin() && resource.data.uid == me() && playerCancelOk(id);
+    }
+    function playerBetOk(id) {
+      let b = request.resource.data;
+      let ln = get(/databases/$(db)/documents/lines/$(b.gameId)).data;
+      let p = ln.px[b.btype + '_' + b.pick];
+      let c = cfg();
+      let u0 = get(userPath(me())).data;
+      let u1 = getAfter(userPath(me())).data;
+      let k0 = get(bkPath()).data;
+      let k1 = getAfter(bkPath()).data;
+      return b.keys().hasOnly(['uid', 'a', 'b', 'gameId', 'lg', 'btype', 'pick', 'line', 'odds', 'riskC', 'winC',
+                               'pickLabel', 'gameLabel', 'terms', 'start', 'status', 'createdAt', 'date', 'due'])
+        && b.uid == me() && b.a == u0.name && b.b == 'The Book'
+        && b.status == 'Open' && b.createdAt == request.time
+        && str(b.pickLabel, 80) && str(b.gameLabel, 120) && str(b.terms, 300) && str(b.date, 10) && str(b.due, 60)
+        && ln.state == 'pre' && request.time < ln.start && b.start == ln.startIso && b.lg == ln.lg
+        && b.line == p.line && b.odds == p.odds
+        && b.riskC is int && b.riskC >= 1 && b.winC is int && b.winC >= 1
+        && math.abs(b.winC - math.round(b.riskC * p.r)) <= 1
+        && c.paused == false && (c.maxWinC == 0 || b.winC <= c.maxWinC)
+        && u1.heldC == u0.heldC + b.riskC && u1.lastBet == id && avail(u1) >= 0
+        && k1.exposureC == k0.exposureC + b.winC && k1.lastBet == id
+        && house().bankC + k0.netC - k1.exposureC >= 0;
+    }
+    function playerCancelOk(id) {
+      let b0 = resource.data;
+      let b1 = request.resource.data;
+      let u0 = get(userPath(me())).data;
+      let u1 = getAfter(userPath(me())).data;
+      let k0 = get(bkPath()).data;
+      let k1 = getAfter(bkPath()).data;
+      return b0.status == 'Open' && b1.status == 'Cancelled'
+        && changedOnly(['status', 'cancelAt']) && b1.cancelAt == request.time
+        && request.time < get(/databases/$(db)/documents/lines/$(b0.gameId)).data.start
+        && u1.heldC == u0.heldC - b0.riskC && u1.lastBet == id
+        && k1.exposureC == k0.exposureC - b0.winC && k1.lastBet == id;
+    }
+
+    // ---------- games, line sheet, promos (job and admin write) ----------
+    match /games/{id}  { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /lines/{id}  { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /promos/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+
+    // ---------- funds ledger ----------
+    match /funds/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
+      allow write: if isAdmin();
+    }
+
+    // ---------- admin only ----------
+    match /hedges/{id} { allow read, write: if isAdmin(); }
+    match /dues/{id}   { allow read, write: if isAdmin(); }
+    match /meta/{id}   { allow read, write: if isAdmin(); }
+
+    // ---------- support messages ----------
+    match /msgs/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
+      allow update, delete: if isAdmin();
+      allow create: if signedIn() && request.resource.data.uid == me()
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'at', 'done'])
+        && str(request.resource.data.text, 600) && str(request.resource.data.name, 30)
+        && request.resource.data.at == request.time && request.resource.data.done == false;
+    }
+  }
+}

@@ -56,7 +56,21 @@ export function parseGame(e) {
       const v = src[side]?.close?.odds;
       if (v) g[k] = v;
     }
+    // first-posted lines, for the game helper
+    for (const [src, side, k] of [[ps, 'home', 'osp'], [tt, 'over', 'oou']]) {
+      const v = parseFloat(String(src[side]?.open?.line ?? '').replace(/^[ou]/, ''));
+      if (Number.isFinite(v)) g[k] = v;
+    }
   }
+  // season records and neutral site, for the game helper
+  const rec = {};
+  for (const side of ['away', 'home']) {
+    const rr = t[side].records || [];
+    const x = rr.find((q) => q.type === 'total') || rr[0];
+    if (x && x.summary) rec[side] = x.summary;
+  }
+  if (Object.keys(rec).length) g.rec = rec;
+  if (c.neutralSite) g.neu = true;
   return g;
 }
 

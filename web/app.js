@@ -9,6 +9,7 @@ import {
   LG, LEAGUES, BOOK, PROMOK, r2, toC, ratioOf, toAm, scoreboardUrl, summaryUrl, parseGame, buildPx, grade,
   fmtLine, pickLabelOf, settleDelta, finalText,
 } from './lib.js';
+import { HELP } from './helper.js';
 
 /* ---------- small helpers ---------- */
 const $ = (s) => document.querySelector(s);
@@ -277,6 +278,7 @@ const FAQ = [
   ['How do I get more credits?', 'Ask the book owner. Deposits and withdrawals they post appear on your Funds tab.'],
   ['I forgot my password.', 'On the sign-in screen, choose Forgot password and enter your email. You will get a link to set a new one. Check your spam folder if it does not arrive.'],
   ['Who can see my bets?', 'You and the book owner. Other players cannot see your bets or your balance.'],
+  ['What is the Helper on each game?', "Tap Helper, or the lean shown under a game, for a plain-English breakdown of that game: what the spread, total and moneyline mean, what the odds imply, and a data lean for each bet type with the reasons shown (the market line, ESPN's matchup predictor, season records and scoring, plus injuries and line moves). Leans are automated estimates for entertainment, not advice, and they are often wrong."],
   ['What if a game is postponed or the result looks wrong?', 'Use Contact support below and explain the bet. The book owner reviews it and decides how to resolve it.'],
 ];
 const RULES = ['Bets are placed only on games that have not started and are final once placed.', 'Prices are fixed at the moment a bet is placed. Later line moves do not change it.', 'There is no cash out and no editing a bet. You may cancel before the game starts.', 'Bets settle on the official final score including overtime unless the game says otherwise.', 'A push returns the stake. Postponed or cancelled games are reviewed by the book owner.', "Your stake must fit within your available balance and the book's capacity at the time of the bet.", 'The book owner may pause betting, adjust a balance for corrections or void a bet in case of error.', 'Credits are play money with no cash value.'];
@@ -425,14 +427,17 @@ function parseDetail(d) {
   out.pl = pl;
   return out;
 }
+async function loadDet(g) {
+  if (!dets[g.id] || Date.now() - dets[g.id].at > 60e3) {
+    try { const r = await fetch(summaryUrl(LEAGUES[g.lg], g.id)); dets[g.id] = { at: Date.now(), d: parseDetail(await r.json()) }; } catch (_) { /* show what we have */ }
+  }
+}
 async function openGame(id) {
   const g = gameById(id);
   if (!g) return;
   $('#gBody').innerHTML = '<p class="muted">Loading game info…</p>';
   if (!$('#dGame').open) $('#dGame').showModal();
-  if (!dets[id] || Date.now() - dets[id].at > 60e3) {
-    try { const r = await fetch(summaryUrl(LEAGUES[g.lg], id)); dets[id] = { at: Date.now(), d: parseDetail(await r.json()) }; } catch (_) { /* show what we have */ }
-  }
+  await loadDet(g);
   const d = dets[id]?.d, lv = g.state === 'in', fin = g.state === 'post';
   const t = new Date(g.start).toLocaleString(undefined, { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   let h = `<div class="gd"><h2 style="margin:0">${esc(g.away)} at ${esc(g.home)}</h2><p class="muted" style="margin:4px 0 0">${esc(LG[g.lg] || '')} · ${esc(lv ? g.detail : fin ? g.detail || 'Final' : t)}${d && d.venue ? ' · ' + esc(d.venue) + (d.city ? ', ' + esc(d.city) : '') : ''}${d && d.tv ? ' · TV: ' + esc(d.tv) : ''}${d && d.wx ? ' · ' + esc(d.wx) : ''}</p>`;
@@ -459,6 +464,47 @@ async function openGame(id) {
   $('#gBody').innerHTML = h;
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-det]'); if (b) openGame(b.dataset.det); });
+
+/* ---------- game helper (plain-language numbers + data lean; play credits, not advice) ---------- */
+// Analyse the prices actually offered here: line sheet lines and odds when present, raw DraftKings otherwise.
+function helpGame(g) {
+  const x = { ...g }, p = g.px || {};
+  if (p.spread_home) x.spread = p.spread_home.line;
+  if (p.total_over) x.ou = p.total_over.line;
+  return x;
+}
+// Game details for the helper: fetched in the background for games starting within 36 hours, a few at a time.
+const detQ = new Set();
+let detBusy = 0, detTimer = 0;
+function queueDet(g) {
+  if (dets[g.id] || detQ.has(g.id) || Date.parse(g.start) - Date.now() > 36 * 36e5) return;
+  detQ.add(g.id);
+  const run = async () => {
+    if (detBusy >= 3) { setTimeout(run, 400); return; }
+    detBusy++;
+    try { await loadDet(g); } finally { detBusy--; }
+    clearTimeout(detTimer); detTimer = setTimeout(() => { if (!$('#v-board').hidden) renderBoard(); }, 800);
+  };
+  run();
+}
+function hchip(g) {
+  if (g.state !== 'pre') return '';
+  queueDet(g);
+  try {
+    const t = HELP.chip(HELP.analyze(helpGame(g), dets[g.id]?.d || null, { px: g.px }));
+    return t ? `<button type="button" class="hchip" data-help="${esc(g.id)}">${esc(t)}</button>` : '';
+  } catch (_) { return ''; }
+}
+async function openHelp(id) {
+  const g = gameById(id);
+  if (!g) return;
+  $('#hBody').innerHTML = '<p class="muted">Loading the numbers…</p>';
+  if (!$('#dHelp').open) $('#dHelp').showModal();
+  await loadDet(g);
+  const g2 = gameById(id) || g;
+  try { $('#hBody').innerHTML = HELP.html(helpGame(g2), dets[id]?.d || null, { px: g2.px }); } catch (_) { $('#hBody').innerHTML = '<p class="muted">The helper could not load for this game.</p>'; }
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-help]'); if (b) openHelp(b.dataset.help); });
 
 const BOOKS = ['DraftKings', 'FanDuel', 'BetMGM', 'Caesars', 'ESPN Bet', 'Kalshi', 'Other'];
 function baseOdds(b) {
@@ -560,7 +606,7 @@ function renderBoard() {
   };
   $('#board').innerHTML = Object.entries(byDay).map(([day, gs]) => `<div class="day">${esc(day)}</div><div class="games">${gs.map((g) => {
     const t = new Date(g.start).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-    const info = `<button type="button" class="sm" data-det="${esc(g.id)}" style="min-height:28px;margin-left:8px">Info</button>`;
+    const info = `<button type="button" class="sm" data-det="${esc(g.id)}" style="min-height:28px;margin-left:8px">Info</button>` + (g.state === 'pre' ? `<button type="button" class="sm" data-help="${esc(g.id)}" style="min-height:28px;margin-left:6px">Helper</button>` : '');
     const hdr = g.state === 'in' ? `<span class="live">${esc(g.detail)}</span> <span class="note">· betting closed</span>` : g.state === 'post' ? `<span>${esc(g.detail || 'Final')}</span>` : `<span>${esc(t)}</span>`;
     const showSc = g.state !== 'pre';
     const lead = (s) => (showSc && ((s === 'a' && g.as > g.hs) || (s === 'h' && g.hs > g.as)) ? ' lead' : '');
@@ -575,7 +621,7 @@ ${cell(g, 'ml_away', 'ml', 'away', (p) => p.odds)}
 ${cell(g, 'spread_home', 'spread', 'home', (p) => fmtLine(p.line))}
 ${cell(g, 'total_under', 'total', 'under', (p) => 'U ' + p.line)}
 ${cell(g, 'ml_home', 'ml', 'home', (p) => p.odds)}
-</div>${gb.length ? `<div class="gbets">${gb.map((b) => `#${b.seq || b.num} ${esc(b.a)}: ${esc(b.pickLabel)} vs ${esc(b.b)}${liveText(b, g)}`).join('<br>')}</div>` : ''}</div>`;
+</div>${hchip(g)}${gb.length ? `<div class="gbets">${gb.map((b) => `#${b.seq || b.num} ${esc(b.a)}: ${esc(b.pickLabel)} vs ${esc(b.b)}${liveText(b, g)}`).join('<br>')}</div>` : ''}</div>`;
   }).join('')}</div>`).join('');
 }
 function statusLabel(b) { return b.status === 'Won' ? 'Won · ' + b.a : b.status === 'Lost' ? 'Lost · ' + b.b + ' won' : b.status; }

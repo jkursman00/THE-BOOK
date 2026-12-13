@@ -145,3 +145,14 @@ footer nav a:hover{color:var(--ink);text-decoration:underline}
 .iprog{height:3px;background:rgb(255 255 255/.1)}.iprog i{display:block;height:100%;width:0;background:#d97757}
 .iprog i.run{width:100%;transition:width 10s linear}
 @media(prefers-reduced-motion:reduce){.itrack{animation:none}.scn{transition:none}.scn.on .chips2 span,.scn.on .ilogo{animation:none;opacity:1;transform:none}*{transition:none!important}}
+/* game helper */
+.hchip{min-height:28px;justify-self:start;font-size:12px;padding:0 10px;border-radius:999px;background:var(--chip);border:1px solid var(--line);color:var(--mute);font-weight:500}
+.hchip:hover{border-color:var(--acc);color:var(--ink)}
+.hlp h3{margin:16px 0 6px}.hlp table th{color:var(--mute);font-weight:600;font-size:12px;vertical-align:top}.hlp table td{font-size:14px}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:8px}
+.hcard{border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:6px;padding:10px 12px;display:grid;gap:2px}.hcard.tu{border-left-color:var(--line)}
+.hcard span{font-size:12px;color:var(--mute)}.hcard b{font-size:16px}.hcard em{font-style:normal;font-size:13px;color:var(--acc);font-weight:600}.hcard.tu em{color:var(--mute)}.hcard small{font-size:12px;color:var(--mute)}
+.hwhy{margin:0;padding-inline-start:18px;display:grid;gap:4px;font-size:14px}
+.hmath{margin-top:12px}.hmath summary{cursor:pointer;font-weight:600;font-size:14px}.hmath p{color:var(--mute);font-size:14px}
+.hdis{margin:14px 0 0;border-top:1px solid var(--line);padding-top:8px;font-size:12px}
+@media(max-width:600px){.hlp table th{display:block;width:auto!important;border:0;padding:8px 0 0}.hlp table td{display:block;padding:2px 0 8px}}

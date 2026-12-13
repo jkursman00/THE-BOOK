@@ -9,6 +9,7 @@ import {
   LG, LEAGUES, BOOK, PROMOK, r2, toC, ratioOf, toAm, scoreboardUrl, summaryUrl, parseGame, buildPx, grade,
   fmtLine, pickLabelOf, settleDelta, finalText,
 } from './lib.js';
+import { buildBookXlsx } from './export.js';
 import { HELP } from './helper.js';
 
 /* ---------- small helpers ---------- */
@@ -192,6 +193,28 @@ function ntfy(text, title = 'THE BOOK: new bet') {
   const u = `https://ntfy.sh/${encodeURIComponent(topic)}?title=${encodeURIComponent(title)}&tags=football&click=${encodeURIComponent(location.origin + '/#hedge')}`;
   fetch(u, { method: 'POST', body: text }).catch(() => {});
 }
+
+/* ---------- excel export (player's own bets and stats) ---------- */
+let xlsLogo = null;
+async function exportXlsx() {
+  const msg = $('#xlsMsg');
+  if (!ME) { msg.textContent = 'Join first, then export your bets.'; return; }
+  try {
+    if (!xlsLogo) { const r = await fetch('export-logo.png'); if (!r.ok) throw new Error('logo'); xlsLogo = new Uint8Array(await r.arrayBuffer()); }
+    const m = myBal();
+    const rows = myBets().sort((x, y) => (x.seq || 0) - (y.seq || 0)).map((b) => {
+      const gl = String(b.gameLabel || ''), k = gl.indexOf(': ');
+      return { date: b.date || (b.createdAt ? iso(new Date(b.createdAt)) : ''), sport: LG[b.lg] || (k > 0 ? gl.slice(0, k) : ''), game: k > 0 ? gl.slice(k + 2) : gl, bet: b.pickLabel || b.terms || '', odds: b.odds || '', stake: b.stakeA, toWin: b.stakeB, status: b.status };
+    });
+    const bytes = buildBookXlsx({ player: ME.name, start: m.start, adj: m.adj, bets: rows }, xlsLogo);
+    const fn = 'THE BOOK - ' + (String(ME.name).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Player') + ' - ' + iso(new Date()) + '.xlsx';
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    const a = document.createElement('a'); a.href = url; a.download = fn; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    msg.textContent = 'Downloaded ' + fn;
+  } catch (x) { msg.textContent = 'Could not build the file. Please try again.'; }
+}
+$('#xlsBtn').addEventListener('click', exportXlsx);
 
 /* ---------- player view ---------- */
 function renderPlayer() {

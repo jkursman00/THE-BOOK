@@ -28,7 +28,7 @@
 <path d="M93 72h14v100l-7-9-7 9z" fill="#1f1e1d"/>
 <path d="M100 28l4 8h-8z" fill="#d97757"/></symbol></defs></svg>
 
-<div class="pretend"><b>Demo</b> · Book Bucks only (play money). No real money is used or moves on this site.</div>
+<div class="pretend"><b>Demo</b> · Book Bucks (BB) only, play money. No real money is used or moves on this site.</div>
 <header>
 <div class="top">
 <div class="logo"><svg width="34" height="37" viewBox="0 0 200 220" aria-hidden="true"><use href="#logo"/></svg>
@@ -80,14 +80,14 @@
 <p class="note" style="margin:0"><strong>Book Bucks.</strong> Your account starts at <span class="joinAmt"></span>. The book owner adds Book Bucks to your Funds tab. Nothing here is real money.</p>
 <div><label for="jName">Your name</label><input id="jName" required maxlength="30" autocomplete="nickname"></div>
 <p class="err" id="jErr"></p>
-<div class="row"><button class="pri" type="submit">Get my Book Bucks</button></div>
+<div class="row"><button class="pri" type="submit">Get my BB</button></div>
 </form>
 </section>
 
 <section id="v-funds" hidden>
 <div class="kgrid" id="fundK"></div>
 <form class="card" id="fundF" style="display:grid;gap:12px;margin:12px 0"><h3 style="margin:0">Add or remove Book Bucks</h3>
-<div class="g2"><div><label for="fWho">Player</label><select id="fWho"></select></div><div><label for="fAmt">Amount (Book Bucks, use a minus to remove)</label><input id="fAmt" type="number" step="0.01" inputmode="decimal" required></div></div>
+<div class="g2"><div><label for="fWho">Player</label><select id="fWho"></select></div><div><label for="fAmt">Amount (BB, use a minus to remove)</label><input id="fAmt" type="number" step="0.01" inputmode="decimal" required></div></div>
 <div><label for="fNote">Note</label><input id="fNote" maxlength="80" placeholder="Top-up, promo, correction…"></div>
 <p class="err" id="fErr"></p><div class="row"><button class="pri" type="submit">Post to account</button></div></form>
 <h2 id="fundH">Account</h2>
@@ -109,7 +109,7 @@
 </div>
 <div>
 <div class="card" id="h-calc"><h3>Bet calculator</h3>
-<div class="g2"><div><label for="cOdds">American odds</label><input id="cOdds" placeholder="-110 or +150" inputmode="numeric"></div><div><label for="cStake">Stake (Book Bucks)</label><input id="cStake" type="number" min="0" step="0.01" inputmode="decimal" value="100"></div></div>
+<div class="g2"><div><label for="cOdds">American odds</label><input id="cOdds" placeholder="-110 or +150" inputmode="numeric"></div><div><label for="cStake">Stake (BB)</label><input id="cStake" type="number" min="0" step="0.01" inputmode="decimal" value="100"></div></div>
 <div class="kgrid" id="calcOut" style="margin-top:12px"></div></div>
 <div class="card" id="h-rules" style="margin-top:12px"><h3>House rules</h3><ol class="steps" id="rulesList"></ol></div>
 <div class="card" id="h-resp" style="margin-top:12px"><h3>Responsible play</h3>
@@ -160,14 +160,14 @@
 <div><label for="cPause">Betting against the house</label><select id="cPause"><option value="open">Open</option><option value="paused">Paused (no new house bets)</option></select></div>
 <div><label for="cMembers">Members, comma separated</label><input id="cMembers" placeholder="Josh, Sam, Alex, Jordan"></div>
 <div class="g2">
-<div><label for="cBank">Book starting bankroll (Book Bucks)</label><input id="cBank" type="number" min="0" step="1" inputmode="decimal"></div>
-<div><label for="cMax">Max house payout per bet (Book Bucks)</label><input id="cMax" type="number" min="0" step="1" inputmode="decimal" placeholder="No limit"></div>
+<div><label for="cBank">Book starting bankroll (BB)</label><input id="cBank" type="number" min="0" step="1" inputmode="decimal"></div>
+<div><label for="cMax">Max house payout per bet (BB)</label><input id="cMax" type="number" min="0" step="1" inputmode="decimal" placeholder="No limit"></div>
 </div>
 <div class="g2">
-<div><label for="cBoost">Customer boost over DraftKings (%)</label><input id="cBoost" type="number" min="0" max="10" step="0.1" inputmode="decimal"></div><div><label for="cPlay">Book Bucks each new friend starts with</label><input id="cPlay" type="number" min="0" step="1" inputmode="decimal"></div>
+<div><label for="cBoost">Customer boost over DraftKings (%)</label><input id="cBoost" type="number" min="0" max="10" step="0.1" inputmode="decimal"></div><div><label for="cPlay">BB each new friend starts with</label><input id="cPlay" type="number" min="0" step="1" inputmode="decimal"></div>
 </div>
 <div class="g2">
-<div><label for="cAmt">Dues per person per week (Book Bucks)</label><input id="cAmt" type="number" min="0" step="0.01" inputmode="decimal"></div>
+<div><label for="cAmt">Dues per person per week (BB)</label><input id="cAmt" type="number" min="0" step="0.01" inputmode="decimal"></div>
 <div><label for="cStart">Dues start week (any day in it)</label><input id="cStart" type="date"></div>
 </div>
 <p class="err" id="cErr"></p>
@@ -243,8 +243,8 @@
 <div><label for="sB">Against</label><input id="sB" list="people" required autocomplete="off" value="The Book"></div>
 </div>
 <div class="g2">
-<div><label for="sSA">Bettor risks (Book Bucks)</label><input id="sSA" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
-<div><label for="sSB">Against risks (Book Bucks)</label><input id="sSB" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
+<div><label for="sSA">Bettor risks (BB)</label><input id="sSA" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
+<div><label for="sSB">Against risks (BB)</label><input id="sSB" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
 </div>
 <div class="g2">
 <div><label for="sOdds">Odds</label><input id="sOdds" placeholder="Even"></div>

@@ -219,8 +219,8 @@ $('#xlsBtn').addEventListener('click', exportXlsx);
 /* ---------- player view ---------- */
 function renderPlayer() {
   const m = myBal(), open = myBets().filter((b) => b.status === 'Open').length;
-  $('#kpis').innerHTML = [[money(m.avail), 'Book Bucks left'], [money(m.risk), 'at risk'], [sgn(m.net), 'won / lost so far']].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
-  $('#mineK').innerHTML = [[money(m.avail), 'Book Bucks available'], [money(m.start), 'Started with'], [money(m.risk), 'On open bets'], [sgn(m.net), 'Net so far'], [open, 'Open bets'], [m.w + '-' + m.l, 'Wins-losses']].map(([v, l]) => `<div class="kg"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  $('#kpis').innerHTML = [[money(m.avail), 'BB left'], [money(m.risk), 'at risk'], [sgn(m.net), 'won / lost so far']].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  $('#mineK').innerHTML = [[money(m.avail), 'BB available'], [money(m.start), 'Started with'], [money(m.risk), 'On open bets'], [sgn(m.net), 'Net so far'], [open, 'Open bets'], [m.w + '-' + m.l, 'Wins-losses']].map(([v, l]) => `<div class="kg"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
   const list = myBets().sort((x, y) => y.seq - x.seq);
   $('#mineR').innerHTML = list.length ? list.map((b) => {
     const g = gameById(b.gameId), started = b.start && Date.parse(b.start) <= Date.now();
@@ -290,7 +290,7 @@ const FAQ = [
   ['Is this real money?', 'No. THE BOOK is a demo. Everything is in Book Bucks, nothing is deposited or paid out, and no real money is wagered.'],
   ['How do I place a bet?', 'Open Games, tap a price (spread, total or moneyline) to put it on the slip, enter your stake and press Place bet. The stake is held from your available balance until the game ends.'],
   ['What are spread, total and moneyline?', 'Moneyline is a bet on who wins. The spread gives one team a head start (for example -3.5 means that team must win by 4 or more). The total is a bet on the combined score going over or under a number.'],
-  ['How are payouts calculated?', 'Prices are American odds. With +150 a 100 Book Buck stake wins 150. With -150 you risk 150 to win 100. Your stake is returned on a win. The calculator on this page does the math for any price.'],
+  ['How are payouts calculated?', 'Prices are American odds. With +150 a 100 BB stake wins 150. With -150 you risk 150 to win 100. Your stake is returned on a win. The calculator on this page does the math for any price.'],
   ['Where do the odds come from?', "Lines come from DraftKings through ESPN, with a small boost in the customer's favor on every pre-game price. The book can run promotions that replace a line; those are marked promo."],
   ['How often are odds and scores updated?', 'Scores and game info update live. Betting prices refresh every few minutes. A bet is always paid at the price on your slip when you placed it.'],
   ["Why can't I bet on a game that has started?", 'Betting closes at the start of a game. Live games show the score and game information only.'],
@@ -597,7 +597,7 @@ document.addEventListener('click', async (e) => {
 function renderBank() {
   if (isPlayer()) {
     const m = myBal();
-    $('#bankCard').innerHTML = `<div class="bar" style="margin:0"><h3 style="margin:0">Your Book Bucks</h3><span class="note">Book Bucks only${isAdm ? ' · preview: betting is off for the owner account' : ''}</span></div><div class="bar" style="margin:6px 0 0"><span><strong class="pos">${money(m.avail)}</strong> left to bet</span><span><strong>${money(m.risk)}</strong> on open bets</span></div>`;
+    $('#bankCard').innerHTML = `<div class="bar" style="margin:0"><h3 style="margin:0">Your BB</h3><span class="note">Book Bucks only${isAdm ? ' · preview: betting is off for the owner account' : ''}</span></div><div class="bar" style="margin:6px 0 0"><span><strong class="pos">${money(m.avail)}</strong> left to bet</span><span><strong>${money(m.risk)}</strong> on open bets</span></div>`;
     return;
   }
   const bkk = bank(), pct = bkk.roll > 0 ? Math.min(100, (bkk.exp / bkk.roll) * 100) : 100;
@@ -850,7 +850,7 @@ function render() {
   $('#modeBtn').hidden = !isAdm;
   $('#modeBtn').textContent = mode === 'god' ? 'Preview player view' : 'Back to GOD MODE';
   renderHelp();
-  $('#modeTag').innerHTML = isPlayer() ? (ME ? '<span class="god">' + esc(ME.name.toUpperCase()) + ' MODE</span> Book Bucks' + (isAdm ? ' · preview' : '') : 'Welcome') : 'Owner view <span class="god">GOD MODE</span>';
+  $('#modeTag').innerHTML = isPlayer() ? (ME ? '<span class="god">' + esc(ME.name.toUpperCase()) + ' MODE</span> BB' + (isAdm ? ' · preview' : '') : 'Welcome') : 'Owner view <span class="god">GOD MODE</span>';
   route();
 }
 const views = ['god', 'hedge', 'board', 'bets', 'people', 'dues', 'mine', 'funds', 'help', 'join'];
@@ -960,7 +960,7 @@ $('#fSlip').addEventListener('submit', async (e) => {
   if (pl) {
     if (!ME) { err.textContent = 'Finish setting up your account first.'; return; }
     if (!slip.g || slip.g.state !== 'pre' || !slip.p) { err.textContent = 'Only games that have not started can be bet on.'; return; }
-    if (riskC > toC(myBal().avail)) { err.textContent = 'Not enough Book Bucks in your account for that bet.'; return; }
+    if (riskC > toC(myBal().avail)) { err.textContent = 'Not enough BB in your account for that bet.'; return; }
   }
   const mkt = $('#sMkt').value.trim();
   if (mkt && !/^https:\/\//.test(mkt)) { err.textContent = 'Market link must start with https://'; return; }

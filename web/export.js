@@ -195,7 +195,7 @@ export function buildBookXlsx(data, logo) {
   s2.h(RB, 27.75);
   s2.set(RB, 1, 'Current balance', st.get({ fill: C.band2, b: 1, sz: 12, c: C.white, h: 'left' }));
   s2.set(RB, 2, r2(start + adj + netTot), st.get({ fill: C.band2, b: 1, sz: 12, c: C.white, nf: FMT.money, h: 'right' }), 'C8+C9+C13');
-  s2.set(RB + 2, 1, 'Current balance counts Book Bucks held on open bets. Book Bucks only. No real money.', bg({ i: 1, sz: 9, c: C.mute }));
+  s2.set(RB + 2, 1, 'Current balance counts BB held on open bets. Book Bucks only. No real money.', bg({ i: 1, sz: 9, c: C.mute }));
   s2.cf('C9', DXF.pos, 'C9>0'); s2.cf('C9', DXF.neg, 'C9<0');
   s2.cf('C13:C14', DXF.pos, 'C13>0'); s2.cf('C13:C14', DXF.neg, 'C13<0');
   s2.set(8, 5, 'Net by sport', bg({ i: 1, sz: 9, c: C.mute, h: 'left' }));

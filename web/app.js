@@ -1,4 +1,4 @@
-// THE BOOK web app. Play credits only: no real money is wagered, deposited or paid out.
+// THE BOOK web app. Book Bucks only (play money): no real money is wagered, deposited or paid out.
 import {
   initializeApp, getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword,
   createUserWithEmailAndPassword, sendPasswordResetEmail, signOut,
@@ -16,8 +16,8 @@ import { HELP } from './helper.js';
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f2 = (n) => Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const money = (n) => (n < 0 ? '−' : '') + f2(n) + ' cr';
-const sgn = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + f2(n) + ' cr';
+const money = (n) => (n < 0 ? '−' : '') + f2(n) + ' BB';
+const sgn = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + f2(n) + ' BB';
 const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const pd = (s) => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
 const fmtD = (s) => (s ? pd(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '');
@@ -219,8 +219,8 @@ $('#xlsBtn').addEventListener('click', exportXlsx);
 /* ---------- player view ---------- */
 function renderPlayer() {
   const m = myBal(), open = myBets().filter((b) => b.status === 'Open').length;
-  $('#kpis').innerHTML = [[money(m.avail), 'credits left'], [money(m.risk), 'at risk'], [sgn(m.net), 'won / lost so far']].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
-  $('#mineK').innerHTML = [[money(m.avail), 'Credits available'], [money(m.start), 'Started with'], [money(m.risk), 'On open bets'], [sgn(m.net), 'Net so far'], [open, 'Open bets'], [m.w + '-' + m.l, 'Wins-losses']].map(([v, l]) => `<div class="kg"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  $('#kpis').innerHTML = [[money(m.avail), 'Book Bucks left'], [money(m.risk), 'at risk'], [sgn(m.net), 'won / lost so far']].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  $('#mineK').innerHTML = [[money(m.avail), 'Book Bucks available'], [money(m.start), 'Started with'], [money(m.risk), 'On open bets'], [sgn(m.net), 'Net so far'], [open, 'Open bets'], [m.w + '-' + m.l, 'Wins-losses']].map(([v, l]) => `<div class="kg"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
   const list = myBets().sort((x, y) => y.seq - x.seq);
   $('#mineR').innerHTML = list.length ? list.map((b) => {
     const g = gameById(b.gameId), started = b.start && Date.parse(b.start) <= Date.now();
@@ -257,7 +257,7 @@ function renderFunds() {
     $('#fundK').innerHTML = [[money(a.bal), 'Funds in your account'], [money(a.avail), 'Available to bet'], [money(a.risk), 'On open bets'], [sgn(a.net), 'Won / lost on bets']].map(([v, l]) => `<div class="kg"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
     $('#fundHead').innerHTML = '<tr><th>Account</th><th class="n">Amount</th></tr>';
     $('#fundR').innerHTML = [['Starting funds', a.start, 0], ['Deposits and withdrawals', a.adj, 1], ['Won / lost on settled bets', a.net, 1], ['Funds in account', a.bal, 0], ['Held on open bets', -a.risk, 1], ['Available to bet', a.avail, 0]].map(([l, v, s]) => `<tr><td>${esc(l)}</td>${s ? c$(v) : `<td class="n"><strong>${money(v)}</strong></td>`}</tr>`).join('');
-    $('#fundN').textContent = 'Demo credits only. Nothing real is deposited or paid out.';
+    $('#fundN').textContent = 'Book Bucks only. Nothing real is deposited or paid out.';
     return;
   }
   const bkk = bank(), rows = Object.entries(users).map(([uid, p]) => ({ uid, n: p.name || uid, c: p.email || '', a: acct(p) }));
@@ -270,7 +270,7 @@ function renderFunds() {
     const sig = Object.keys(users).join();
     if (sel.dataset.sig !== sig) { sel.dataset.sig = sig; const cur = sel.value; sel.innerHTML = Object.entries(users).map(([u, p]) => `<option value="${esc(u)}">${esc(p.name || u)}</option>`).join(''); if (cur) sel.value = cur; }
   }
-  $('#fundN').textContent = 'Demo credits only. Post a deposit or withdrawal to adjust a player account. Players see it on their Funds tab right away.';
+  $('#fundN').textContent = 'Book Bucks only. Post a deposit or withdrawal to adjust a player account. Players see it on their Funds tab right away.';
 }
 $('#fundF').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -287,10 +287,10 @@ $('#fundF').addEventListener('submit', async (e) => {
 
 /* ---------- help center ---------- */
 const FAQ = [
-  ['Is this real money?', 'No. THE BOOK is a demo. Everything is in play credits, nothing is deposited or paid out, and no real money is wagered.'],
+  ['Is this real money?', 'No. THE BOOK is a demo. Everything is in Book Bucks, nothing is deposited or paid out, and no real money is wagered.'],
   ['How do I place a bet?', 'Open Games, tap a price (spread, total or moneyline) to put it on the slip, enter your stake and press Place bet. The stake is held from your available balance until the game ends.'],
   ['What are spread, total and moneyline?', 'Moneyline is a bet on who wins. The spread gives one team a head start (for example -3.5 means that team must win by 4 or more). The total is a bet on the combined score going over or under a number.'],
-  ['How are payouts calculated?', 'Prices are American odds. With +150 a 100 credit stake wins 150. With -150 you risk 150 to win 100. Your stake is returned on a win. The calculator on this page does the math for any price.'],
+  ['How are payouts calculated?', 'Prices are American odds. With +150 a 100 Book Buck stake wins 150. With -150 you risk 150 to win 100. Your stake is returned on a win. The calculator on this page does the math for any price.'],
   ['Where do the odds come from?', "Lines come from DraftKings through ESPN, with a small boost in the customer's favor on every pre-game price. The book can run promotions that replace a line; those are marked promo."],
   ['How often are odds and scores updated?', 'Scores and game info update live. Betting prices refresh every few minutes. A bet is always paid at the price on your slip when you placed it.'],
   ["Why can't I bet on a game that has started?", 'Betting closes at the start of a game. Live games show the score and game information only.'],
@@ -298,13 +298,13 @@ const FAQ = [
   ['When does a bet settle?', 'Automatically within a few minutes of the game going final, using the official final score. Winning bets pay out, losing bets forfeit the stake, and a push (the score lands exactly on the line) returns the stake.'],
   ['Why is my available balance lower than my funds?', 'Stakes on open bets are held until they settle. Funds shows your balance, what is on open bets and what is available to bet.'],
   ['What is the largest bet I can place?', 'Your stake cannot exceed your available balance, and a bet can only be taken if the book can cover its payout. If a stake is too large the slip tells you.'],
-  ['How do I get more credits?', 'Ask the book owner. Deposits and withdrawals they post appear on your Funds tab.'],
+  ['How do I get more Book Bucks?', 'Ask the book owner. Deposits and withdrawals they post appear on your Funds tab.'],
   ['I forgot my password.', 'On the sign-in screen, choose Forgot password and enter your email. You will get a link to set a new one. Check your spam folder if it does not arrive.'],
   ['Who can see my bets?', 'You and the book owner. Other players cannot see your bets or your balance.'],
   ['What is the Helper on each game?', "Tap Helper, or the lean shown under a game, for a plain-English breakdown of that game: what the spread, total and moneyline mean, what the odds imply, and a data lean for each bet type with the reasons shown (the market line, ESPN's matchup predictor, season records and scoring, plus injuries and line moves). Leans are automated estimates for entertainment, not advice, and they are often wrong."],
   ['What if a game is postponed or the result looks wrong?', 'Use Contact support below and explain the bet. The book owner reviews it and decides how to resolve it.'],
 ];
-const RULES = ['Bets are placed only on games that have not started and are final once placed.', 'Prices are fixed at the moment a bet is placed. Later line moves do not change it.', 'There is no cash out and no editing a bet. You may cancel before the game starts.', 'Bets settle on the official final score including overtime unless the game says otherwise.', 'A push returns the stake. Postponed or cancelled games are reviewed by the book owner.', "Your stake must fit within your available balance and the book's capacity at the time of the bet.", 'The book owner may pause betting, adjust a balance for corrections or void a bet in case of error.', 'Credits are play money with no cash value.'];
+const RULES = ['Bets are placed only on games that have not started and are final once placed.', 'Prices are fixed at the moment a bet is placed. Later line moves do not change it.', 'There is no cash out and no editing a bet. You may cancel before the game starts.', 'Bets settle on the official final score including overtime unless the game says otherwise.', 'A push returns the stake. Postponed or cancelled games are reviewed by the book owner.', "Your stake must fit within your available balance and the book's capacity at the time of the bet.", 'The book owner may pause betting, adjust a balance for corrections or void a bet in case of error.', 'Book Bucks are play money with no cash value.'];
 function renderHelp() {
   if (!$('#faqList').dataset.done) {
     $('#faqList').dataset.done = '1';
@@ -387,7 +387,7 @@ $('#supGo').addEventListener('click', async () => {
 /* ---------- admin render ---------- */
 function renderKpis() {
   const open = bets.filter((b) => b.status === 'Open'), lv = open.filter((b) => gameById(b.gameId)?.state === 'in');
-  const bkk = bank(), k$ = (v) => (v < 0 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString() + ' cr';
+  const bkk = bank(), k$ = (v) => (v < 0 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString() + ' BB';
   $('#kpis').innerHTML = [[k$(bkk.roll), 'book bankroll'], [k$(bkk.exp), 'book at risk'], [k$(bkk.avail), 'book can cover'], [open.length, 'open bets'], [lv.length, 'live now']].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
 }
 function lineBtn(g, btype, pick, top, sub, line, odds) {
@@ -488,7 +488,7 @@ async function openGame(id) {
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-det]'); if (b) openGame(b.dataset.det); });
 
-/* ---------- game helper (plain-language numbers + data lean; play credits, not advice) ---------- */
+/* ---------- game helper (plain-language numbers + data lean; Book Bucks, not advice) ---------- */
 // Analyse the prices actually offered here: line sheet lines and odds when present, raw DraftKings otherwise.
 function helpGame(g) {
   const x = { ...g }, p = g.px || {};
@@ -597,7 +597,7 @@ document.addEventListener('click', async (e) => {
 function renderBank() {
   if (isPlayer()) {
     const m = myBal();
-    $('#bankCard').innerHTML = `<div class="bar" style="margin:0"><h3 style="margin:0">Your credits</h3><span class="note">Demo credits only${isAdm ? ' · preview: betting is off for the owner account' : ''}</span></div><div class="bar" style="margin:6px 0 0"><span><strong class="pos">${money(m.avail)}</strong> left to bet</span><span><strong>${money(m.risk)}</strong> on open bets</span></div>`;
+    $('#bankCard').innerHTML = `<div class="bar" style="margin:0"><h3 style="margin:0">Your Book Bucks</h3><span class="note">Book Bucks only${isAdm ? ' · preview: betting is off for the owner account' : ''}</span></div><div class="bar" style="margin:6px 0 0"><span><strong class="pos">${money(m.avail)}</strong> left to bet</span><span><strong>${money(m.risk)}</strong> on open bets</span></div>`;
     return;
   }
   const bkk = bank(), pct = bkk.roll > 0 ? Math.min(100, (bkk.exp / bkk.roll) * 100) : 100;
@@ -850,7 +850,7 @@ function render() {
   $('#modeBtn').hidden = !isAdm;
   $('#modeBtn').textContent = mode === 'god' ? 'Preview player view' : 'Back to GOD MODE';
   renderHelp();
-  $('#modeTag').innerHTML = isPlayer() ? (ME ? '<span class="god">' + esc(ME.name.toUpperCase()) + ' MODE</span> credits' + (isAdm ? ' · preview' : '') : 'Welcome') : 'Owner view <span class="god">GOD MODE</span>';
+  $('#modeTag').innerHTML = isPlayer() ? (ME ? '<span class="god">' + esc(ME.name.toUpperCase()) + ' MODE</span> Book Bucks' + (isAdm ? ' · preview' : '') : 'Welcome') : 'Owner view <span class="god">GOD MODE</span>';
   route();
 }
 const views = ['god', 'hedge', 'board', 'bets', 'people', 'dues', 'mine', 'funds', 'help', 'join'];
@@ -960,7 +960,7 @@ $('#fSlip').addEventListener('submit', async (e) => {
   if (pl) {
     if (!ME) { err.textContent = 'Finish setting up your account first.'; return; }
     if (!slip.g || slip.g.state !== 'pre' || !slip.p) { err.textContent = 'Only games that have not started can be bet on.'; return; }
-    if (riskC > toC(myBal().avail)) { err.textContent = 'Not enough credits in your account for that bet.'; return; }
+    if (riskC > toC(myBal().avail)) { err.textContent = 'Not enough Book Bucks in your account for that bet.'; return; }
   }
   const mkt = $('#sMkt').value.trim();
   if (mkt && !/^https:\/\//.test(mkt)) { err.textContent = 'Market link must start with https://'; return; }
@@ -1086,7 +1086,7 @@ function start() {
     sub(query(collection(db, 'funds'), where('uid', '==', uid)), (s) => { funds = {}; for (const d of s.docs) funds[d.id] = d.data(); render(); });
     sub(query(collection(db, 'msgs'), where('uid', '==', uid)), (s) => { msgs = {}; for (const d of s.docs) msgs[d.id] = d.data(); render(); });
   }
-  status(isAdm ? 'Live. Scores update from ESPN; prices refresh every few minutes.' : 'Demo credits only · scores live, prices refresh every few minutes');
+  status(isAdm ? 'Live. Scores update from ESPN; prices refresh every few minutes.' : 'Book Bucks only · scores live, prices refresh every few minutes');
 }
 
 /* ---------- auth ---------- */

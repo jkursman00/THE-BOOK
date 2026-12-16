@@ -108,7 +108,7 @@ export function buildBookXlsx(data, logo) {
   const bg = (o) => st.get({ fill: C.bg, ...o });
   [[1, 12], [2, 39.75], [3, 18], [4, 7.5], [5, 3.75], [6, 13.5], [7, 24]].forEach(([r, h]) => s1.h(r, h));
   s1.set(2, 10, 'Bet History', bg({ b: 1, sz: 13, h: 'right', v: 'bottom' }));
-  s1.set(3, 10, `${player}  ·  Exported ${exported}  ·  Demo credits`, bg({ sz: 9, c: C.mute, h: 'right' }));
+  s1.set(3, 10, `${player}  ·  Exported ${exported}  ·  Book Bucks`, bg({ sz: 9, c: C.mute, h: 'right' }));
   for (let c = 0; c < NC; c++) s1.set(5, c, '', st.get({ fill: C.band }));
   const HD = [['Date', 'left'], ['Sport', 'center'], ['Game', 'left'], ['Bet', 'left'], ['Odds', 'right'], ['Stake', 'right'], ['To win', 'right'], ['Result', 'center'], ['Payout', 'right'], ['Net', 'right']];
   HD.forEach(([t, h], i) => s1.set(7, i + 1, t, st.get({ b: 1, c: C.white, fill: C.ink, h })));
@@ -195,7 +195,7 @@ export function buildBookXlsx(data, logo) {
   s2.h(RB, 27.75);
   s2.set(RB, 1, 'Current balance', st.get({ fill: C.band2, b: 1, sz: 12, c: C.white, h: 'left' }));
   s2.set(RB, 2, r2(start + adj + netTot), st.get({ fill: C.band2, b: 1, sz: 12, c: C.white, nf: FMT.money, h: 'right' }), 'C8+C9+C13');
-  s2.set(RB + 2, 1, 'Current balance counts credits held on open bets. Demo credits only. No real money.', bg({ i: 1, sz: 9, c: C.mute }));
+  s2.set(RB + 2, 1, 'Current balance counts Book Bucks held on open bets. Book Bucks only. No real money.', bg({ i: 1, sz: 9, c: C.mute }));
   s2.cf('C9', DXF.pos, 'C9>0'); s2.cf('C9', DXF.neg, 'C9<0');
   s2.cf('C13:C14', DXF.pos, 'C13>0'); s2.cf('C13:C14', DXF.neg, 'C13<0');
   s2.set(8, 5, 'Net by sport', bg({ i: 1, sz: 9, c: C.mute, h: 'left' }));

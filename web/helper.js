@@ -1,4 +1,4 @@
-// THE BOOK game helper: plain-language numbers + data-based lean. Play credits only, not advice.
+// THE BOOK game helper: plain-language numbers + data-based lean. Book Bucks only (play money), not advice.
 // Same logic as the helper on the artifact pages; o.px (the line sheet) supplies the offered prices here.
 export const HELP=(()=>{
 const PXK={hml:'ml_home',aml:'ml_away',hso:'spread_home',aso:'spread_away',oo:'total_over',uo:'total_under'};
@@ -106,7 +106,7 @@ function html(g,d,o){
     h+=`<p style="margin:6px 0 0">Putting those together: <strong>${E(a.m>=0?g.home:g.away)} by about ${n1(Math.abs(a.m))} ${a.S.u}</strong>${a.mt!=null?`, about <strong>${n1(a.mt)}</strong> total`:''}.</p>`;
     if(a.notes.length)h+=`<h3>Worth knowing</h3><ul class="hwhy">${a.notes.map(n=>`<li>${E(n)}</li>`).join('')}</ul>`;
     h+=`<details class="hmath"><summary>How the math works</summary><p>Each source is turned into an expected margin for ${E(g.home)}, then blended by weight. The market gets the most weight because betting lines are the best single predictor there is. Margins become chances with a bell curve (typical miss ±${a.S.sd} ${a.S.u} for ${E(LGN[a.lg]||'these')} games). A pick is only a lean when our chance beats the break-even chance of the price offered here: an edge under 1.5 percentage points is a toss-up, 1.5 to 3 is slight, 3 to 5 is a lean, 5 or more is strong. Even strong leans lose often. Sportsbooks win long-term because their lines are very accurate.</p></details>`}
-  h+=`<p class="note hdis">For entertainment only. These leans are automated estimates from public data, not advice or a guarantee, and they will often be wrong. Demo credits only. Play responsibly.</p></div>`;
+  h+=`<p class="note hdis">For entertainment only. These leans are automated estimates from public data, not advice or a guarantee, and they will often be wrong. Book Bucks only. Play responsibly.</p></div>`;
   return h;
 }
 return{analyze,explain,html,chip,ip,Phi,iPhi,cover};

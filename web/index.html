@@ -28,7 +28,7 @@
 <path d="M93 72h14v100l-7-9-7 9z" fill="#1f1e1d"/>
 <path d="M100 28l4 8h-8z" fill="#d97757"/></symbol></defs></svg>
 
-<div class="pretend"><b>Demo</b> · play credits only. No real money is used or moves on this site.</div>
+<div class="pretend"><b>Demo</b> · Book Bucks only (play money). No real money is used or moves on this site.</div>
 <header>
 <div class="top">
 <div class="logo"><svg width="34" height="37" viewBox="0 0 200 220" aria-hidden="true"><use href="#logo"/></svg>
@@ -53,7 +53,7 @@
 </form>
 <form class="card" id="upF" hidden>
 <h2 style="margin:0">Create your account</h2>
-<p class="note" style="margin:0"><strong>Demo credits.</strong> You start with <span class="joinAmt">play credits</span> to bet with. Nothing here is real money, and nobody pays or collects anything.</p>
+<p class="note" style="margin:0"><strong>Book Bucks.</strong> You start with <span class="joinAmt">Book Bucks</span> to bet with. Nothing here is real money, and nobody pays or collects anything.</p>
 <div><label for="upName">Your name (shown to the book owner)</label><input id="upName" maxlength="30" autocomplete="nickname" required></div>
 <div><label for="upEmail">Email</label><input id="upEmail" type="email" autocomplete="email" required></div>
 <div><label for="upPass">Password (at least 6 characters)</label><input id="upPass" type="password" minlength="6" autocomplete="new-password" required></div>
@@ -77,18 +77,18 @@
 <section id="v-join" hidden>
 <form class="card" id="joinF" style="display:grid;gap:12px;max-width:520px;margin:20px auto">
 <h2 style="margin:0">Finish setting up</h2>
-<p class="note" style="margin:0"><strong>Demo credits.</strong> You start with <span class="joinAmt"></span> to bet with. Nothing here is real money.</p>
+<p class="note" style="margin:0"><strong>Book Bucks.</strong> You start with <span class="joinAmt"></span> to bet with. Nothing here is real money.</p>
 <div><label for="jName">Your name</label><input id="jName" required maxlength="30" autocomplete="nickname"></div>
 <p class="err" id="jErr"></p>
-<div class="row"><button class="pri" type="submit">Get my credits</button></div>
+<div class="row"><button class="pri" type="submit">Get my Book Bucks</button></div>
 </form>
 </section>
 
 <section id="v-funds" hidden>
 <div class="kgrid" id="fundK"></div>
-<form class="card" id="fundF" style="display:grid;gap:12px;margin:12px 0"><h3 style="margin:0">Add or remove credits</h3>
-<div class="g2"><div><label for="fWho">Player</label><select id="fWho"></select></div><div><label for="fAmt">Amount (credits, use a minus to remove)</label><input id="fAmt" type="number" step="0.01" inputmode="decimal" required></div></div>
-<div><label for="fNote">Note</label><input id="fNote" maxlength="80" placeholder="Top-up, promo credit, correction…"></div>
+<form class="card" id="fundF" style="display:grid;gap:12px;margin:12px 0"><h3 style="margin:0">Add or remove Book Bucks</h3>
+<div class="g2"><div><label for="fWho">Player</label><select id="fWho"></select></div><div><label for="fAmt">Amount (Book Bucks, use a minus to remove)</label><input id="fAmt" type="number" step="0.01" inputmode="decimal" required></div></div>
+<div><label for="fNote">Note</label><input id="fNote" maxlength="80" placeholder="Top-up, promo, correction…"></div>
 <p class="err" id="fErr"></p><div class="row"><button class="pri" type="submit">Post to account</button></div></form>
 <h2 id="fundH">Account</h2>
 <div class="card scroll" style="padding:4px 12px"><table class="stack"><thead id="fundHead"></thead><tbody id="fundR"></tbody></table></div>
@@ -109,11 +109,11 @@
 </div>
 <div>
 <div class="card" id="h-calc"><h3>Bet calculator</h3>
-<div class="g2"><div><label for="cOdds">American odds</label><input id="cOdds" placeholder="-110 or +150" inputmode="numeric"></div><div><label for="cStake">Stake (credits)</label><input id="cStake" type="number" min="0" step="0.01" inputmode="decimal" value="100"></div></div>
+<div class="g2"><div><label for="cOdds">American odds</label><input id="cOdds" placeholder="-110 or +150" inputmode="numeric"></div><div><label for="cStake">Stake (Book Bucks)</label><input id="cStake" type="number" min="0" step="0.01" inputmode="decimal" value="100"></div></div>
 <div class="kgrid" id="calcOut" style="margin-top:12px"></div></div>
 <div class="card" id="h-rules" style="margin-top:12px"><h3>House rules</h3><ol class="steps" id="rulesList"></ol></div>
 <div class="card" id="h-resp" style="margin-top:12px"><h3>Responsible play</h3>
-<p style="margin:0 0 8px">This site uses demo credits only and no real money changes hands. Treat it that way: set a limit, step away when it stops being fun, and never bet money you cannot afford to lose anywhere else.</p>
+<p style="margin:0 0 8px">This site uses Book Bucks only and no real money changes hands. Treat it that way: set a limit, step away when it stops being fun, and never bet money you cannot afford to lose anywhere else.</p>
 <p class="note" style="margin:0">If gambling is causing problems for you or someone you know, the National Problem Gambling Helpline (US) is free and confidential at 1-800-522-4700, or chat at ncpgambling.org.</p></div>
 <div class="card" id="h-contact" style="margin-top:12px"><h3>Contact support</h3>
 <p class="note" style="margin:0 0 10px">Send a message to the book owner about a bet, your account, a correction or a dispute. Check the questions on this page first for quick answers.</p>
@@ -128,7 +128,7 @@
 <div class="kgrid" id="mineK"></div>
 <div class="bar" style="margin:26px 0 10px"><h2 style="margin:0">My bets</h2><span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="note" id="xlsMsg" role="status"></span><button type="button" class="sm" id="xlsBtn">Export to Excel</button></span></div>
 <div class="card scroll" style="padding:4px 12px"><table class="stack"><thead><tr><th>#</th><th>Game</th><th>My pick</th><th class="n">I risk / win</th><th>Status</th><th></th></tr></thead><tbody id="mineR"></tbody></table></div>
-<p class="note">Demo credits only. Once a bet is placed it can't be changed and there is no cash out. You can cancel it only before the game starts. Bets settle themselves from the final score. You can only see your own bets.</p>
+<p class="note">Book Bucks only. Once a bet is placed it can't be changed and there is no cash out. You can cancel it only before the game starts. Bets settle themselves from the final score. You can only see your own bets.</p>
 </section>
 
 <section id="v-god" hidden>
@@ -160,14 +160,14 @@
 <div><label for="cPause">Betting against the house</label><select id="cPause"><option value="open">Open</option><option value="paused">Paused (no new house bets)</option></select></div>
 <div><label for="cMembers">Members, comma separated</label><input id="cMembers" placeholder="Josh, Sam, Alex, Jordan"></div>
 <div class="g2">
-<div><label for="cBank">Book starting bankroll (credits)</label><input id="cBank" type="number" min="0" step="1" inputmode="decimal"></div>
-<div><label for="cMax">Max house payout per bet (credits)</label><input id="cMax" type="number" min="0" step="1" inputmode="decimal" placeholder="No limit"></div>
+<div><label for="cBank">Book starting bankroll (Book Bucks)</label><input id="cBank" type="number" min="0" step="1" inputmode="decimal"></div>
+<div><label for="cMax">Max house payout per bet (Book Bucks)</label><input id="cMax" type="number" min="0" step="1" inputmode="decimal" placeholder="No limit"></div>
 </div>
 <div class="g2">
-<div><label for="cBoost">Customer boost over DraftKings (%)</label><input id="cBoost" type="number" min="0" max="10" step="0.1" inputmode="decimal"></div><div><label for="cPlay">Credits each new friend starts with (credits)</label><input id="cPlay" type="number" min="1" step="1" inputmode="decimal"></div>
+<div><label for="cBoost">Customer boost over DraftKings (%)</label><input id="cBoost" type="number" min="0" max="10" step="0.1" inputmode="decimal"></div><div><label for="cPlay">Book Bucks each new friend starts with</label><input id="cPlay" type="number" min="1" step="1" inputmode="decimal"></div>
 </div>
 <div class="g2">
-<div><label for="cAmt">Dues per person per week (credits)</label><input id="cAmt" type="number" min="0" step="0.01" inputmode="decimal"></div>
+<div><label for="cAmt">Dues per person per week (Book Bucks)</label><input id="cAmt" type="number" min="0" step="0.01" inputmode="decimal"></div>
 <div><label for="cStart">Dues start week (any day in it)</label><input id="cStart" type="date"></div>
 </div>
 <p class="err" id="cErr"></p>
@@ -228,7 +228,7 @@
 </section>
 </main>
 
-<footer id="foot"><div class="fin"><div><strong>THE BOOK</strong><div class="note">Demo environment. Play credits only. No real money is wagered, deposited or paid out.</div></div>
+<footer id="foot"><div class="fin"><div><strong>THE BOOK</strong><div class="note">Demo environment. Book Bucks only (play money). No real money is wagered, deposited or paid out.</div></div>
 <nav aria-label="Footer"><a href="#help" data-go="h-faq">Help</a><a href="#help" data-go="h-rules">House rules</a><a href="#help" data-go="h-calc">Calculator</a><a href="#help" data-go="h-resp">Responsible play</a><a href="#help" data-go="h-contact">Contact support</a><a href="#" data-intro>Watch intro</a></nav></div></footer>
 
 <dialog id="dSlip"><form id="fSlip">
@@ -243,8 +243,8 @@
 <div><label for="sB">Against</label><input id="sB" list="people" required autocomplete="off" value="The Book"></div>
 </div>
 <div class="g2">
-<div><label for="sSA">Bettor risks (credits)</label><input id="sSA" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
-<div><label for="sSB">Against risks (credits)</label><input id="sSB" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
+<div><label for="sSA">Bettor risks (Book Bucks)</label><input id="sSA" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
+<div><label for="sSB">Against risks (Book Bucks)</label><input id="sSB" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
 </div>
 <div class="g2">
 <div><label for="sOdds">Odds</label><input id="sOdds" placeholder="Even"></div>

@@ -855,7 +855,15 @@ function render() {
 }
 const views = ['god', 'hedge', 'board', 'bets', 'people', 'dues', 'mine', 'funds', 'help', 'join'];
 function route() {
-  if (!user) return;
+  if (!user) {
+    // Signed out: the Help page (FAQ, rules, calculator, contact) still opens from the footer.
+    const help = location.hash.slice(1) === 'help';
+    $('#authBox').hidden = help; $('#app').hidden = !help; $('#helpBack').hidden = !help;
+    for (const x of views) $('#v-' + x).hidden = !(help && x === 'help');
+    if (help) $('#status').hidden = true;
+    return;
+  }
+  $('#helpBack').hidden = true; $('#status').hidden = false;
   const pl = isPlayer(), ok = pl ? ['board', 'mine', 'funds'] : ['god', 'hedge', 'board', 'bets', 'people', 'dues', 'funds'], h = location.hash.slice(1);
   let v = ok.includes(h) || h === 'help' ? h : ok[0];
   if (pl && !ME && !isAdm && h !== 'help') v = 'join';
@@ -1128,6 +1136,7 @@ onAuthStateChanged(auth, async (u) => {
     $('#authBox').hidden = false; $('#app').hidden = true; $('#nav').hidden = true; $('#kpis').hidden = true;
     $('#modeTag').textContent = 'Private book · friends only';
     showAuth('in');
+    route();
     return;
   }
   $('#authBox').hidden = true; $('#app').hidden = false; $('#nav').hidden = false; $('#kpis').hidden = false;

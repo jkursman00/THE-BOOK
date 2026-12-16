@@ -44,14 +44,24 @@ async function seed() {
   if (!house.exists) { w.set(house.ref, SEED_HOUSE); n++; }
   if (!bk.exists) { w.set(bk.ref, { exposureC: 0, netC: 0 }); n++; }
   if (n) { await w.commit(); log('seeded', n, 'settings docs'); }
-  const email = (process.env.ADMIN_EMAIL || '').trim();
+  const email = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
   if (email) {
+    // Every sign-in account with the admin email gets the marker (duplicates can happen).
     try {
-      const u = await getAuth().getUserByEmail(email);
-      const a = db.doc('admins/' + u.uid);
-      if (!(await a.get()).exists) { await a.set({ email, at: Date.now() }); log('admin marker set for', email); }
+      let token, found = 0;
+      do {
+        const page = await getAuth().listUsers(1000, token);
+        for (const u of page.users) {
+          if ((u.email || '').trim().toLowerCase() !== email) continue;
+          found++;
+          const a = db.doc('admins/' + u.uid);
+          if (!(await a.get()).exists) { await a.set({ email, at: Date.now() }); log('admin marker set for', email, u.uid); }
+        }
+        token = page.pageToken;
+      } while (token);
+      if (!found) log('admin account not created yet');
     } catch (e) {
-      log('admin account not created yet:', e.code || e.message);
+      log('admin lookup failed:', e.code || e.message);
     }
   }
   return (pub.exists ? pub.data() : SEED_PUBLIC);

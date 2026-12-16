@@ -32,7 +32,7 @@ const hash = (o) => createHash('sha1').update(JSON.stringify(o)).digest('hex').s
 const log = (...a) => console.log(...a);
 
 // Defaults match the book's settings on 2026-12-12 (bankroll 100,000, boost 0.5%, 10,000 starting credits).
-const SEED_PUBLIC = { playC: 1000000, boost: 0.5, paused: false, maxWinC: 0, ntfy: TOPIC || 'thebook-' + randomBytes(9).toString('base64url').toLowerCase().replace(/[^a-z0-9]/g, '') };
+const SEED_PUBLIC = { playC: 0, boost: 0.5, paused: false, maxWinC: 0, ntfy: TOPIC || 'thebook-' + randomBytes(9).toString('base64url').toLowerCase().replace(/[^a-z0-9]/g, '') };
 const SEED_HOUSE = { bankC: 10000000, members: ['Josh', 'Sam'], dues: 0, duesStart: '' };
 
 async function seed() {

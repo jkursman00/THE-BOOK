@@ -53,7 +53,7 @@
 </form>
 <form class="card" id="upF" hidden>
 <h2 style="margin:0">Create your account</h2>
-<p class="note" style="margin:0"><strong>Book Bucks.</strong> You start with <span class="joinAmt">Book Bucks</span> to bet with. Nothing here is real money, and nobody pays or collects anything.</p>
+<p class="note" style="margin:0"><strong>Book Bucks.</strong> Your balance is in Book Bucks, added by the book owner. Nothing here is real money, and nobody pays or collects anything.</p>
 <div><label for="upName">Your name (shown to the book owner)</label><input id="upName" maxlength="30" autocomplete="nickname" required></div>
 <div><label for="upEmail">Email</label><input id="upEmail" type="email" autocomplete="email" required></div>
 <div><label for="upPass">Password (at least 6 characters)</label><input id="upPass" type="password" minlength="6" autocomplete="new-password" required></div>
@@ -77,7 +77,7 @@
 <section id="v-join" hidden>
 <form class="card" id="joinF" style="display:grid;gap:12px;max-width:520px;margin:20px auto">
 <h2 style="margin:0">Finish setting up</h2>
-<p class="note" style="margin:0"><strong>Book Bucks.</strong> You start with <span class="joinAmt"></span> to bet with. Nothing here is real money.</p>
+<p class="note" style="margin:0"><strong>Book Bucks.</strong> Your account starts at <span class="joinAmt"></span>. The book owner adds Book Bucks to your Funds tab. Nothing here is real money.</p>
 <div><label for="jName">Your name</label><input id="jName" required maxlength="30" autocomplete="nickname"></div>
 <p class="err" id="jErr"></p>
 <div class="row"><button class="pri" type="submit">Get my Book Bucks</button></div>
@@ -164,7 +164,7 @@
 <div><label for="cMax">Max house payout per bet (Book Bucks)</label><input id="cMax" type="number" min="0" step="1" inputmode="decimal" placeholder="No limit"></div>
 </div>
 <div class="g2">
-<div><label for="cBoost">Customer boost over DraftKings (%)</label><input id="cBoost" type="number" min="0" max="10" step="0.1" inputmode="decimal"></div><div><label for="cPlay">Book Bucks each new friend starts with</label><input id="cPlay" type="number" min="1" step="1" inputmode="decimal"></div>
+<div><label for="cBoost">Customer boost over DraftKings (%)</label><input id="cBoost" type="number" min="0" max="10" step="0.1" inputmode="decimal"></div><div><label for="cPlay">Book Bucks each new friend starts with</label><input id="cPlay" type="number" min="0" step="1" inputmode="decimal"></div>
 </div>
 <div class="g2">
 <div><label for="cAmt">Dues per person per week (Book Bucks)</label><input id="cAmt" type="number" min="0" step="0.01" inputmode="decimal"></div>

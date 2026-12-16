@@ -62,7 +62,7 @@ if (local) {
 
 /* ---------- state ---------- */
 let user = null, isAdm = false, ME = null, mode = 'god';
-let pub = { playC: 1000000, boost: 0.5, paused: false, maxWinC: 0, ntfy: '' };
+let pub = { playC: 0, boost: 0.5, paused: false, maxWinC: 0, ntfy: '' };
 let house = { bankC: 10000000, members: [], dues: 0, duesStart: '' };
 let bk = { exposureC: 0, netC: 0 };
 let gdocs = {}, lines = {}, promos = {}, live = {}, dets = {};
@@ -817,7 +817,7 @@ $('#cfgF').addEventListener('submit', async (e) => {
   const boost = Math.min(10, Math.max(0, +$('#cBoost').value || 0)), boostChanged = boost !== cfg().boost;
   try {
     const w = writeBatch(db);
-    w.set(doc(db, 'config/public'), { ...pub, playC: Math.max(100, toC(+$('#cPlay').value || 1000)), boost, maxWinC: toC(+$('#cMax').value || 0), paused: $('#cPause').value === 'paused' });
+    w.set(doc(db, 'config/public'), { ...pub, playC: Math.max(0, toC(+$('#cPlay').value || 0)), boost, maxWinC: toC(+$('#cMax').value || 0), paused: $('#cPause').value === 'paused' });
     w.set(doc(db, 'config/house'), { ...house, members: mem, dues: r2(+$('#cAmt').value || 0), duesStart: $('#cStart').value || '', bankC: toC(+$('#cBank').value || 0) });
     await w.commit();
     if (boostChanged) {
@@ -1100,7 +1100,7 @@ $('#inF').addEventListener('submit', async (e) => {
 });
 async function makeAccount(name) {
   const p = await getDoc(doc(db, 'config/public'));
-  const playC = p.exists() ? +p.data().playC : 1000000;
+  const playC = p.exists() ? +p.data().playC || 0 : 0;
   await setDoc(doc(db, 'users/' + user.uid), { name, email: user.email || '', startC: playC, adjC: 0, netC: 0, heldC: 0, at: serverTimestamp() });
 }
 $('#upF').addEventListener('submit', async (e) => {

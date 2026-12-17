@@ -613,10 +613,11 @@ async function showBookOdds(tr) {
   if (!b || !el) return;
   el.className = 'note hb-live';
   if (book === 'DraftKings' && !house.oddsKey) { inp.value = baseOdds(b); el.textContent = ''; updEdge(tr); return; }
-  if (!OA_BOOK[book]) { el.textContent = book === 'Other' ? 'Type the odds you see.' : `No live feed for ${book}. Type the odds you see.`; return; }
+  if (!OA_BOOK[book]) { inp.value = ''; updEdge(tr); el.textContent = book === 'Other' ? 'Type the odds you see.' : `No live feed for ${book}. Type the odds you see.`; return; }
   if (!house.oddsKey) { el.textContent = 'Add your free Odds API key in GOD MODE, House controls, to see this book live.'; return; }
   const g = rawGame(b.gameId);
   if (!g || !OA_SPORT[g.lg] || !b.btype) { el.textContent = 'Live odds only work for bets on a listed game. Type the odds you see.'; return; }
+  inp.value = ''; updEdge(tr);
   el.textContent = `Loading ${book}…`;
   try {
     const ev = oaFind(await oaSport(g.lg), g);

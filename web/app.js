@@ -25,7 +25,12 @@ const ms = (t) => (t && typeof t.toMillis === 'function' ? t.toMillis() : +t || 
 const isBook = (n) => String(n).trim().toLowerCase() === BOOK.toLowerCase();
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
 const newId = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const status = (t) => { $('#status').textContent = t; };
+// Status line: short notices fade back to the normal line after a few seconds.
+let baseStatus = '', statusT = 0;
+const status = (t, keep) => {
+  $('#status').textContent = t; clearTimeout(statusT);
+  if (keep) baseStatus = t; else statusT = setTimeout(() => { $('#status').textContent = baseStatus; }, 6000);
+};
 const errMsg = (x) => {
   const c = x?.code || '';
   if (c === 'permission-denied') return 'The book refused this. The line may have moved, the game may have started, or it is over your limit. Reload and try again.';
@@ -84,7 +89,9 @@ const games = () => {
     for (const g0 of d.games || []) {
       const g = { ...g0, ...(live[g0.id] || {}), lg: d.lg, key: d.lg + '-' + d.date };
       const ln = lines[g.id];
-      g.px = ln && ln.state === 'pre' && g.state === 'pre' ? ln.px || {} : {};
+      // Betting closes at the scheduled start, even if ESPN still says pre-game (the database rules do the same).
+      g.locked = g.state === 'pre' && Date.parse(g.start) <= Date.now();
+      g.px = ln && ln.state === 'pre' && g.state === 'pre' && !g.locked ? ln.px || {} : {};
       g.promo = !!(ln && ln.promo && g.state === 'pre');
       out.push(g);
     }
@@ -219,7 +226,7 @@ $('#xlsBtn').addEventListener('click', exportXlsx);
 /* ---------- player view ---------- */
 function renderPlayer() {
   const m = myBal(), open = myBets().filter((b) => b.status === 'Open').length;
-  $('#kpis').innerHTML = [[money(m.avail), 'BB left'], [money(m.risk), 'at risk'], [sgn(m.net), 'won / lost so far']].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  $('#kpis').innerHTML = [[money(m.avail), 'left to bet'], [money(m.risk), 'at risk'], [sgn(m.net), 'won / lost so far']].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
   $('#mineK').innerHTML = [[money(m.avail), 'BB available'], [money(m.start), 'Started with'], [money(m.risk), 'On open bets'], [sgn(m.net), 'Net so far'], [open, 'Open bets'], [m.w + '-' + m.l, 'Wins-losses']].map(([v, l]) => `<div class="kg"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
   const list = myBets().sort((x, y) => y.seq - x.seq);
   $('#mineR').innerHTML = list.length ? list.map((b) => {
@@ -391,7 +398,7 @@ function renderKpis() {
   $('#kpis').innerHTML = [[k$(bkk.roll), 'book bankroll'], [k$(bkk.exp), 'book at risk'], [k$(bkk.avail), 'book can cover'], [open.length, 'open bets'], [lv.length, 'live now']].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
 }
 function lineBtn(g, btype, pick, top, sub, line, odds) {
-  if (g.state !== 'pre') return '<span class="ln off">–</span>';
+  if (g.state !== 'pre' || g.locked) return '<span class="ln off">–</span>';
   return `<button type="button" class="ln" data-g="${esc(g.id)}" data-t="${btype}" data-p="${pick}" data-l="${esc(line ?? '')}" data-o="${esc(odds ?? '')}">${esc(top)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
 }
 function cmpRows(a, b) {
@@ -561,12 +568,19 @@ function renderHedge() {
   for (const b of done) { const r = hedgeResult(b, hedges[b.id]); if (r.v != null) realized += r.v; else if (r.ifWin != null) { locked += r.ifWin; hedgedOpen++; } }
   $('#hdK').innerHTML = [[n, 'Need hedging'], [money(owedUn), 'Unhedged: you pay if they win'], [hedgedOpen, 'Hedged, waiting'], [sgn(r2(locked)), 'Profit if all hedged bets win'], [sgn(r2(realized)), 'Realized hedge result']].map(([v, l]) => `<div class="kg"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
   if (!document.activeElement?.closest('#hdQ')) {
+    // Keep what was picked or typed in each row when the table refreshes in the background.
+    const keep = {};
+    document.querySelectorAll('#hdQ tr[data-hb]').forEach((tr) => { keep[tr.dataset.hb] = { book: tr.querySelector('.hb-book').value, odds: tr.querySelector('.hb-odds').value, live: tr.querySelector('.hb-live').innerHTML, cls: tr.querySelector('.hb-live').className }; });
     $('#hdQ').innerHTML = q.length ? q.map((b) => {
       const base = baseOdds(b), started = b.start && Date.parse(b.start) <= Date.now(), be = base ? edgeOf(b, base, b.stakeA) : null;
       const when = b.start ? new Date(b.start).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
       return `<tr data-hb="${esc(b.id)}"><td class="n">${b.num}</td><td><strong>${esc(b.a)}</strong>: ${esc(b.pickLabel || b.terms)}<div class="note">${esc(b.gameLabel || '')}</div></td><td>${esc(when)}${started ? ' <span class="st Disputed">started</span>' : ''}</td><td class="n">${money(b.stakeA)} / ${money(b.stakeB)}<div class="note">${esc(b.odds || '')}</div></td><td>${base ? `DraftKings ${esc(base)}<div class="note ${be >= 0 ? 'pos' : 'neg'}">edge ${sgn(be)} vs friend's price</div>` : '<span class="muted">Enter what you see</span>'}</td><td><div style="display:grid;gap:6px"><button class="sm" type="button" data-best>Best price</button><select class="hb-book" aria-label="Outside book">${BOOKS.map((x) => `<option>${x}</option>`).join('')}</select><input class="hb-odds" placeholder="Odds, e.g. -105 or +120" value="${esc(base)}" aria-label="Outside odds"><div class="note hb-edge"></div><div class="note hb-live"></div></div></td><td><div class="acts"><button class="sm pri" type="button" data-hedge="${esc(b.id)}">Mark hedged</button><button class="sm" type="button" data-skip="${esc(b.id)}">Skip</button></div></td></tr>`;
     }).join('') : '<tr><td colspan="7" class="muted">Nothing waiting.</td></tr>';
-    document.querySelectorAll('#hdQ tr[data-hb]').forEach((tr) => updEdge(tr));
+    document.querySelectorAll('#hdQ tr[data-hb]').forEach((tr) => {
+      const k = keep[tr.dataset.hb];
+      if (k) { tr.querySelector('.hb-book').value = k.book; tr.querySelector('.hb-odds').value = k.odds; tr.querySelector('.hb-live').innerHTML = k.live; tr.querySelector('.hb-live').className = k.cls; }
+      updEdge(tr);
+    });
   }
   $('#hdD').innerHTML = done.length ? done.sort((a, b) => b.num - a.num).map((b) => {
     const h = hedges[b.id], r = hedgeResult(b, h);
@@ -700,20 +714,20 @@ function renderBoard() {
   $('#lgChips').innerHTML = ['all', ...lgs].map((k) => `<button type="button" class="chip" data-lg="${k}" aria-pressed="${lg === k}">${k === 'all' ? 'All' : LG[k]}</button>`).join('');
   const now = Date.now();
   const list = all.filter((g) => (lg === 'all' || g.lg === lg) && (g.state !== 'post' || now - Date.parse(g.start) < 36e5 * 30)).sort((x, y) => (x.state === 'in' ? -1 : 0) - (y.state === 'in' ? -1 : 0) || Date.parse(x.start) - Date.parse(y.start));
-  if (!list.length) { $('#board').innerHTML = `<div class="empty">${Object.keys(gdocs).length ? 'No games on the board for this league right now.' : 'No games loaded yet. They appear a few minutes after the book is set up.'}</div>`; return; }
+  if (!list.length) { $('#gameList').innerHTML = `<div class="empty">${Object.keys(gdocs).length ? 'No games on the board for this league right now.' : 'No games loaded yet. They appear a few minutes after the book is set up.'}</div>`; return; }
   const byDay = {};
   for (const g of list) { const k = g.state === 'in' ? 'Live now' : new Date(g.start).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }); (byDay[k] ??= []).push(g); }
   const pl = isPlayer();
   const cell = (g, key, btype, pick, top) => {
     const p = g.px[key];
     if (p) return lineBtn(g, btype, pick, top(p), btype === 'ml' ? (g.promo ? 'promo' : '') : p.odds + (g.promo ? ' promo' : ''), p.line, p.odds);
-    if (pl || g.state !== 'pre') return '<span class="ln off">–</span>';
+    if (pl || g.state !== 'pre' || g.locked) return '<span class="ln off">–</span>';
     return lineBtn(g, btype, pick, btype === 'ml' ? 'Win' : btype === 'spread' ? 'Spread' : pick === 'over' ? 'Over' : 'Under', btype === 'ml' ? 'pick' : 'set line', btype === 'ml' ? null : 0, btype === 'ml' ? '' : '-110');
   };
-  $('#board').innerHTML = Object.entries(byDay).map(([day, gs]) => `<div class="day">${esc(day)}</div><div class="games">${gs.map((g) => {
+  $('#gameList').innerHTML = Object.entries(byDay).map(([day, gs]) => `<div class="day">${esc(day)}</div><div class="games">${gs.map((g) => {
     const t = new Date(g.start).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
     const info = `<button type="button" class="sm" data-det="${esc(g.id)}" style="min-height:28px;margin-left:8px">Info</button>` + (g.state === 'pre' ? `<button type="button" class="sm" data-help="${esc(g.id)}" style="min-height:28px;margin-left:6px">Helper</button>` : '');
-    const hdr = g.state === 'in' ? `<span class="live">${esc(g.detail)}</span> <span class="note">· betting closed</span>` : g.state === 'post' ? `<span>${esc(g.detail || 'Final')}</span>` : `<span>${esc(t)}</span>`;
+    const hdr = g.state === 'in' ? `<span class="live">${esc(g.detail)}</span> <span class="note">· betting closed</span>` : g.state === 'post' ? `<span>${esc(g.detail || 'Final')}</span>` : g.locked ? `<span>${esc(t)}</span> <span class="note">· starting, betting closed</span>` : `<span>${esc(t)}</span>`;
     const showSc = g.state !== 'pre';
     const lead = (s) => (showSc && ((s === 'a' && g.as > g.hs) || (s === 'h' && g.hs > g.as)) ? ' lead' : '');
     const gb = vb().filter((b) => b.gameId === g.id && b.status !== 'Cancelled');
@@ -927,13 +941,13 @@ function render() {
   if (isPlayer()) { renderPlayer(); renderBoard(); renderFunds(); }
   else {
     renderGod(); renderPromo(); renderHedge(); renderFunds(); renderKpis(); renderBoard(); renderBets(); renderPeople(); renderDues();
-    $('#people').innerHTML = people().sort().map((k) => `<option value="${esc(k)}">`).join('');
+    $('#peopleList').innerHTML = people().sort().map((k) => `<option value="${esc(k)}">`).join('');
   }
   $('#customBtn').hidden = isPlayer();
   $('#modeBtn').hidden = !isAdm;
   $('#modeBtn').textContent = mode === 'god' ? 'Preview player view' : 'Back to GOD MODE';
   renderHelp();
-  $('#modeTag').innerHTML = isPlayer() ? (ME ? '<span class="god">' + esc(ME.name.toUpperCase()) + ' MODE</span> BB' + (isAdm ? ' · preview' : '') : 'Welcome') : 'Owner view <span class="god">GOD MODE</span>';
+  $('#modeTag').innerHTML = isPlayer() ? (ME ? '<span class="god">' + esc(ME.name.toUpperCase()) + ' MODE</span> BB' + (isAdm ? ' · preview' : '') : isAdm ? 'Player preview' : 'Welcome') : 'Owner view <span class="god">GOD MODE</span>';
   route();
 }
 const views = ['god', 'hedge', 'board', 'bets', 'people', 'dues', 'mine', 'funds', 'help', 'join'];
@@ -958,7 +972,7 @@ function route() {
   }
   document.querySelectorAll('.joinAmt').forEach((el) => { el.textContent = money(cfg().play); });
 }
-addEventListener('hashchange', route);
+addEventListener('hashchange', () => { route(); if (!$('#app').hidden) window.scrollTo(0, 0); });
 $('#modeBtn').addEventListener('click', () => { mode = mode === 'god' ? 'play' : 'god'; location.hash = ''; render(); });
 
 /* ---------- bet slip ---------- */
@@ -1042,7 +1056,7 @@ $('#fSlip').addEventListener('submit', async (e) => {
   if (!pl && isBook(b)) { const bkk = bank(); if (winC / 100 > bkk.avail + 0.004) { err.textContent = `The Book can only cover ${money(Math.max(0, bkk.avail))} more right now. Lower the stake.`; return; } }
   if (pl) {
     if (!ME) { err.textContent = 'Finish setting up your account first.'; return; }
-    if (!slip.g || slip.g.state !== 'pre' || !slip.p) { err.textContent = 'Only games that have not started can be bet on.'; return; }
+    if (!slip.g || slip.g.state !== 'pre' || !slip.p || Date.parse(slip.g.start) <= Date.now()) { err.textContent = 'This game has started, so betting is closed.'; return; }
     if (riskC > toC(myBal().avail)) { err.textContent = 'Not enough BB in your account for that bet.'; return; }
   }
   const mkt = $('#sMkt').value.trim();
@@ -1146,7 +1160,7 @@ async function pollLive() {
 
 /* ---------- data subscriptions ---------- */
 function stopAll() { unsubs.forEach((u) => u()); unsubs = []; }
-function sub(ref, fn) { unsubs.push(onSnapshot(ref, fn, (e) => status('Could not load: ' + errMsg(e)))); }
+function sub(ref, fn) { unsubs.push(onSnapshot(ref, fn, (e) => status('Could not load: ' + errMsg(e) + ' Reload the page to try again.', true))); }
 function start() {
   stopAll();
   const uid = user.uid;
@@ -1169,7 +1183,7 @@ function start() {
     sub(query(collection(db, 'funds'), where('uid', '==', uid)), (s) => { funds = {}; for (const d of s.docs) funds[d.id] = d.data(); render(); });
     sub(query(collection(db, 'msgs'), where('uid', '==', uid)), (s) => { msgs = {}; for (const d of s.docs) msgs[d.id] = d.data(); render(); });
   }
-  status(isAdm ? 'Live. Scores update from ESPN; prices refresh every few minutes.' : 'Book Bucks only · scores live, prices refresh every few minutes');
+  status(isAdm ? 'Live. Scores update from ESPN; prices refresh every few minutes.' : 'Book Bucks only · scores live, prices refresh every few minutes', true);
 }
 
 /* ---------- auth ---------- */

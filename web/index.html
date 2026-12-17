@@ -193,7 +193,7 @@
 <button class="pri" type="button" id="customBtn">Custom bet</button>
 </div>
 <div id="bankCard" class="card" style="margin-bottom:12px"></div>
-<div id="board"><div class="empty">Loading games…</div></div>
+<div id="gameList"><div class="empty">Loading games…</div></div>
 <p class="note" id="boardNote">Tap a line to put a bet on the slip. Prices are DraftKings lines with a small boost for customers, refreshed every few minutes. A house promo (marked promo) replaces the line. Scores update live. Live games are closed for betting. Bets settle themselves at the final score.</p>
 </section>
 
@@ -240,8 +240,8 @@
 </div>
 <div id="lineF"><label for="sLine">Line</label><input id="sLine" type="number" step="0.5" inputmode="decimal"></div>
 <div class="g2" id="abF">
-<div><label for="sA">Bettor (takes this side)</label><input id="sA" list="people" required autocomplete="off"></div>
-<div><label for="sB">Against</label><input id="sB" list="people" required autocomplete="off" value="The Book"></div>
+<div><label for="sA">Bettor (takes this side)</label><input id="sA" list="peopleList" required autocomplete="off"></div>
+<div><label for="sB">Against</label><input id="sB" list="peopleList" required autocomplete="off" value="The Book"></div>
 </div>
 <div class="g2">
 <div><label for="sSA">Bettor risks (BB)</label><input id="sSA" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
@@ -266,6 +266,6 @@
 </form></dialog>
 <dialog id="dGame" style="width:min(820px,96vw)"><div style="padding:20px;display:grid;gap:14px"><div id="gBody"></div><div class="row"><button type="button" data-close>Close</button></div></div></dialog>
 <dialog id="dHelp" style="width:min(820px,96vw)"><div style="padding:20px;display:grid;gap:14px"><div id="hBody"></div><div class="row"><button type="button" data-close>Close</button></div></div></dialog>
-<datalist id="people"></datalist>
+<datalist id="peopleList"></datalist>
 <script type="module" src="app.js"></script>
 </body></html>

@@ -73,7 +73,7 @@ if (local) {
 
 /* ---------- state ---------- */
 let user = null, isAdm = false, ME = null, mode = 'god';
-let pub = { playC: 0, boost: 0.5, paused: false, maxWinC: 0, ntfy: '' };
+let pub = { playC: 0, boost: 0, paused: false, maxWinC: 0, ntfy: '' };
 let house = { bankC: 10000000, members: [], dues: 0, duesStart: '' };
 let bk = { exposureC: 0, netC: 0 };
 let gdocs = {}, lines = {}, promos = {}, live = {}, dets = {};
@@ -313,7 +313,7 @@ const FAQ = [
   ['How do I place a bet?', 'Open Games, tap a price (spread, total or moneyline) to put it on the slip, enter your stake and press Place bet. The stake is held from your available balance until the game ends.'],
   ['What are spread, total and moneyline?', 'Moneyline is a bet on who wins. The spread gives one team a head start (for example -3.5 means that team must win by 4 or more). The total is a bet on the combined score going over or under a number.'],
   ['How are payouts calculated?', 'Prices are American odds. With +150 a 100 BB stake wins 150. With -150 you risk 150 to win 100. Your stake is returned on a win. The calculator on this page does the math for any price.'],
-  ['Where do the odds come from?', "Lines come from DraftKings through ESPN, with a small boost in the customer's favor on every pre-game price. The book can run promotions that replace a line; those are marked promo."],
+  ['Where do the odds come from?', "Lines are the DraftKings odds through ESPN, exactly as DraftKings posts them, and they move when DraftKings moves. The book can run promotions that replace a line; those are marked promo."],
   ['How often are odds and scores updated?', 'Scores and game info update live. Betting prices refresh every few minutes. A bet is always paid at the price on your slip when you placed it.'],
   ["Why can't I bet on a game that has started?", 'Betting closes at the start of a game. Live games show the score and game information only.'],
   ['Can I change or cancel a bet?', 'A bet cannot be changed and there is no cash out. You can cancel an open bet until the game starts, and the stake returns to your balance.'],
@@ -714,7 +714,7 @@ function renderBank() {
     return;
   }
   const bkk = bank(), pct = bkk.roll > 0 ? Math.min(100, (bkk.exp / bkk.roll) * 100) : 100;
-  $('#bankCard').innerHTML = `<div class="bar" style="margin:0 0 8px"><h3 style="margin:0">The Book</h3><span class="note">Starting bankroll ${money(bkk.start)} · ${bkk.net >= 0 ? 'up' : 'down'} ${money(Math.abs(bkk.net))} on settled bets · pre-game odds ${esc(cfg().boost)}% better than DraftKings</span></div>
+  $('#bankCard').innerHTML = `<div class="bar" style="margin:0 0 8px"><h3 style="margin:0">The Book</h3><span class="note">Starting bankroll ${money(bkk.start)} · ${bkk.net >= 0 ? 'up' : 'down'} ${money(Math.abs(bkk.net))} on settled bets · odds match DraftKings exactly</span></div>
 <div class="track" style="height:14px"><i style="left:0;width:${pct}%;background:var(--acc)"></i></div>
 <div class="bar" style="margin:6px 0 0"><span><strong>${money(bkk.exp)}</strong> at risk on open bets</span><span><strong class="${bkk.avail > 0 ? 'pos' : 'neg'}">${money(Math.max(0, bkk.avail))}</strong> left to cover new bets</span></div>`;
 }
@@ -802,7 +802,7 @@ function renderDues() {
   const c = cfg(), mem = c.members;
   if (document.activeElement?.closest('#cfgF') == null) {
     $('#cMembers').value = mem.join(', '); $('#cAmt').value = c.dues || ''; $('#cStart').value = c.duesStart || ''; $('#cBank').value = c.bank;
-    $('#cBoost').value = c.boost; $('#cMax').value = c.maxBet || ''; $('#cPlay').value = c.play; $('#cPause').value = c.paused ? 'paused' : 'open'; $('#cOddsKey').value = house.oddsKey || '';
+    $('#cMax').value = c.maxBet || ''; $('#cPlay').value = c.play; $('#cPause').value = c.paused ? 'paused' : 'open'; $('#cOddsKey').value = house.oddsKey || '';
   }
   if (!mem.length || !c.dues || !c.duesStart) { $('#duesT').innerHTML = '<tbody><tr><td class="muted" style="text-align:start">Set the members, weekly amount and start week in House controls (GOD MODE) to start tracking dues.</td></tr></tbody>'; $('#duesNote').textContent = ''; return; }
   const cur = weekStart(new Date()), start = weekStart(pd(c.duesStart)), weeks = [];
@@ -945,7 +945,7 @@ $('#nextW').addEventListener('click', () => { wOff = Math.max(0, wOff - 1); rend
 $('#cfgF').addEventListener('submit', async (e) => {
   e.preventDefault();
   const mem = [...new Set($('#cMembers').value.split(',').map((s) => s.trim()).filter(Boolean))];
-  const boost = Math.min(10, Math.max(0, +$('#cBoost').value || 0)), boostChanged = boost !== cfg().boost;
+  const boost = 0, boostChanged = boost !== cfg().boost; // odds always match DraftKings exactly
   try {
     const w = writeBatch(db);
     w.set(doc(db, 'config/public'), { ...pub, playC: Math.max(0, toC(+$('#cPlay').value || 0)), boost, maxWinC: toC(+$('#cMax').value || 0), paused: $('#cPause').value === 'paused' });
@@ -1021,7 +1021,7 @@ function updSlip() {
   const pl = isPlayer(), vsBook = pl || isBook($('#sB').value), a = +$('#sSA').value, bkk = bank();
   $('#sSB').readOnly = vsBook;
   if (slip?.g) {
-    if (slip.p) $('#sOdds').value = slip.p.odds + (slip.g.promo ? ' (promo)' : cfg().boost ? ` (DK +${cfg().boost}%)` : ' (DK)');
+    if (slip.p) $('#sOdds').value = slip.p.odds + (slip.g.promo ? ' (promo)' : ' (DraftKings)');
     else if (!vsBook) $('#sOdds').value = slip.btype === 'ml' && slip.odds ? slip.odds : 'Even';
   }
   if (a > 0 && (vsBook || !$('#sSB').dataset.touched)) $('#sSB').value = (Math.round(toC(a) * slipRatio()) / 100).toFixed(2);

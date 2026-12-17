@@ -211,7 +211,7 @@ function ntfy(text, title = 'THE BOOK: new bet') {
   const topic = pub.ntfy;
   if (!topic) return;
   const u = `https://ntfy.sh/${encodeURIComponent(topic)}?title=${encodeURIComponent(title)}&tags=football&click=${encodeURIComponent(location.origin + '/#hedge')}`;
-  fetch(u, { method: 'POST', body: text }).catch(() => {});
+  return fetch(u, { method: 'POST', body: text, keepalive: true }).then((r) => r.ok).catch(() => false);
 }
 
 /* ---------- excel export (player's own bets and stats) ---------- */
@@ -837,7 +837,7 @@ function renderGod() {
   const ib = Object.entries(msgs).sort((a, b) => ms(b[1].at) - ms(a[1].at));
   $('#inbox').innerHTML = ib.length ? '<div class="feed">' + ib.slice(0, 20).map(([id, m]) => `<div class="fi"><span><strong>${esc(m.name)}</strong>: ${esc(m.text)}<br><span class="note">${esc(new Date(ms(m.at)).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</span></span>${m.done ? '<span class="note">Handled</span>' : `<button class="sm" type="button" data-msgdone="${esc(id)}">Mark handled</button>`}</div>`).join('') + '</div>' : '<p class="muted">No messages.</p>';
   const tp = pub.ntfy;
-  $('#alertInfo').innerHTML = tp ? `<p style="margin:0 0 8px">Install the free <strong>ntfy</strong> app on your phone, tap +, and subscribe to this topic. Every new friend bet and support message pings you within seconds.</p><p style="margin:0 0 8px"><code class="topic">${esc(tp)}</code></p><p class="note" style="margin:0">Or open <a href="https://ntfy.sh/${esc(encodeURIComponent(tp))}" target="_blank" rel="noopener">ntfy.sh/${esc(tp)}</a> on any device. Keep the topic private; anyone with it can read the alerts.</p>` : '<p class="muted" style="margin:0">Alerts turn on once the NTFY_TOPIC secret is set in GitHub and the job has run.</p>';
+  $('#alertInfo').innerHTML = tp ? `<ol class="steps" style="margin:0 0 10px"><li>Install the free <strong>ntfy</strong> app (App Store or Google Play) and allow notifications.</li><li>In the app tap <strong>+</strong>, paste this topic name, and tap <strong>Subscribe</strong>. Leave the server as ntfy.sh.</li><li>Tap <strong>Send test alert</strong> below. It should pop up on your phone within a few seconds.</li></ol><p style="margin:0 0 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><code class="topic">${esc(tp)}</code><button type="button" class="sm" data-ntfycopy>Copy topic</button><button type="button" class="sm pri" data-ntfytest>Send test alert</button></p><p class="note" style="margin:0">Or open <a href="https://ntfy.sh/${esc(encodeURIComponent(tp))}" target="_blank" rel="noopener">ntfy.sh/${esc(tp)}</a> on any device. Keep the topic private; anyone with it can read the alerts.</p>` : '<p class="muted" style="margin:0">Alerts turn on once the NTFY_TOPIC secret is set in GitHub and the job has run.</p>';
   $('#godP').innerHTML = people().filter((p) => !isBook(p)).sort().map((nm) => {
     let c = 0, o = 0, risk = 0, vh = 0, vf = 0, last = '';
     for (const b of bets) {
@@ -855,6 +855,18 @@ function renderGod() {
   }).join('') || '<tr><td colspan="10" class="muted">No players yet.</td></tr>';
 }
 document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-ntfycopy]')) {
+    try { await navigator.clipboard.writeText(pub.ntfy); toast('Topic copied. Paste it in the ntfy app.'); } catch (_) { toast('Press and hold the topic name to copy it.'); }
+    return;
+  }
+  const tb = e.target.closest('[data-ntfytest]');
+  if (tb) {
+    tb.disabled = true;
+    const ok = await ntfy('Test alert from THE BOOK. If you can read this on your phone, alerts are working.', 'THE BOOK: test alert');
+    toast(ok ? 'Test alert sent. Check your phone.' : 'Could not reach the alert service. Check your connection and try again.');
+    tb.disabled = false;
+    return;
+  }
   const m = e.target.closest('[data-msgdone]');
   if (m) { try { await updateDoc(doc(db, 'msgs/' + m.dataset.msgdone), { done: true }); } catch (x) { status(errMsg(x)); } return; }
   const w = e.target.closest('[data-who]');

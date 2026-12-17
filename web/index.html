@@ -43,6 +43,14 @@
 
 <main id="authBox" hidden>
 <div class="authwrap">
+<div class="hero">
+<svg class="hlogo" width="72" height="80" viewBox="0 0 200 220" aria-hidden="true"><use href="#logo"/></svg>
+<div class="hword">THE BOOK</div>
+<p class="htag">The private sportsbook for you and your friends.</p>
+<ul class="hfeat"><li><b>Real lines</b><span>NFL, college, NBA and MLB odds, refreshed all day</span></li><li><b>Live scores</b><span>Follow every bet as it plays out</span></li><li><b>Settles itself</b><span>Winnings land in your balance at the final whistle</span></li></ul>
+<p class="note" style="margin:0">Book Bucks only. Play money, no real money ever.</p>
+</div>
+<div class="authforms">
 <form class="card" id="inF">
 <h2 style="margin:0">Sign in</h2>
 <div><label for="inEmail">Email</label><input id="inEmail" type="email" autocomplete="email" required></div>
@@ -68,9 +76,10 @@
 <div class="row"><button type="button" data-auth="in">Back to sign in</button><button class="pri" type="submit">Send reset link</button></div>
 </form>
 </div>
+</div>
 </main>
 
-<div id="gate" class="empty" style="max-width:640px;margin:40px auto">Loading THE BOOK…</div>
+<div id="gate" aria-busy="true" aria-label="Loading THE BOOK"><div class="sk sk-line" style="width:40%"></div><div class="skgrid"><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div></div><div class="skgrid"><div class="sk sk-game"></div><div class="sk sk-game"></div><div class="sk sk-game"></div></div></div>
 <main id="app" hidden>
 <p id="status">Connecting to the book…</p>
 
@@ -193,7 +202,7 @@
 <button class="pri" type="button" id="customBtn">Custom bet</button>
 </div>
 <div id="bankCard" class="card" style="margin-bottom:12px"></div>
-<div id="gameList"><div class="empty">Loading games…</div></div>
+<div id="gameList" aria-busy="true"><div class="games"><div class="sk sk-game"></div><div class="sk sk-game"></div><div class="sk sk-game"></div><div class="sk sk-game"></div><div class="sk sk-game"></div><div class="sk sk-game"></div></div></div>
 <p class="note" id="boardNote">Tap a line to put a bet on the slip. Prices are DraftKings lines with a small boost for customers, refreshed every few minutes. A house promo (marked promo) replaces the line. Scores update live. Live games are closed for betting. Bets settle themselves at the final score.</p>
 </section>
 
@@ -244,7 +253,7 @@
 <div><label for="sB">Against</label><input id="sB" list="peopleList" required autocomplete="off" value="The Book"></div>
 </div>
 <div class="g2">
-<div><label for="sSA">Bettor risks (BB)</label><input id="sSA" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
+<div><label for="sSA">Bettor risks (BB)</label><input id="sSA" type="number" min="0.01" step="0.01" inputmode="decimal" required><div class="quick" aria-label="Quick amounts"><button type="button" data-q="10">10</button><button type="button" data-q="25">25</button><button type="button" data-q="50">50</button><button type="button" data-q="100">100</button><button type="button" data-q="max" class="qmax">Max</button></div></div>
 <div><label for="sSB">Against risks (BB)</label><input id="sSB" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
 </div>
 <div class="g2">
@@ -267,5 +276,6 @@
 <dialog id="dGame" style="width:min(820px,96vw)"><div style="padding:20px;display:grid;gap:14px"><div id="gBody"></div><div class="row"><button type="button" data-close>Close</button></div></div></dialog>
 <dialog id="dHelp" style="width:min(820px,96vw)"><div style="padding:20px;display:grid;gap:14px"><div id="hBody"></div><div class="row"><button type="button" data-close>Close</button></div></div></dialog>
 <datalist id="peopleList"></datalist>
+<div id="toast" role="status" aria-live="polite" hidden></div>
 <script type="module" src="app.js"></script>
 </body></html>

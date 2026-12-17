@@ -11,6 +11,7 @@ Runs entirely on free tiers with no card on file:
 | Line sheet and settlement, every 5 minutes | GitHub Actions (`.github/workflows/sync.yml`, `job/sync.mjs`) |
 | Live scores on screen | Each browser reads ESPN's public scoreboard directly |
 | Phone alerts | ntfy (free app, no account) |
+| Daily health check | GitHub Actions (`.github/workflows/health.yml`, `job/health.mjs`): alerts your phone only if something is broken |
 
 ## How it fits together
 

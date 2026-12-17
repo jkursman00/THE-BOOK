@@ -585,7 +585,7 @@ document.addEventListener('input', (e) => { const tr = e.target.closest('#hdQ tr
 // Pull the 32-character key out of whatever was pasted (people often paste a whole line from the email).
 function oaKeyOf(v) { v = String(v || '').trim(); return ((v.match(/[a-f0-9]{32}/i) || [])[0] || v).slice(0, 100); }
 const OA_SPORT = { nfl: 'americanfootball_nfl', ncaaf: 'americanfootball_ncaaf', ncaab: 'basketball_ncaab', nba: 'basketball_nba', mlb: 'baseball_mlb' };
-const OA_BOOK = { DraftKings: ['draftkings'], FanDuel: ['fanduel'], Fanatics: ['fanatics'], Kalshi: ['kalshi'], Novig: ['novig'], Polymarket: ['polymarket_us', 'polymarket'] };
+const OA_BOOK = { DraftKings: ['draftkings'], FanDuel: ['fanduel'], Kalshi: ['kalshi'], Novig: ['novig'], Polymarket: ['polymarket_us', 'polymarket'] };
 const oaCache = {}; let oaLeft = '';
 async function oaSport(lg) {
   const sk = OA_SPORT[lg], c = oaCache[sk];
@@ -613,7 +613,7 @@ async function showBookOdds(tr) {
   if (!b || !el) return;
   el.className = 'note hb-live';
   if (book === 'DraftKings' && !house.oddsKey) { inp.value = baseOdds(b); el.textContent = ''; updEdge(tr); return; }
-  if (!OA_BOOK[book]) { inp.value = ''; updEdge(tr); el.textContent = book === 'Other' ? 'Type the odds you see.' : `No live feed for ${book}. Type the odds you see.`; return; }
+  if (!OA_BOOK[book]) { inp.value = ''; updEdge(tr); el.textContent = book === 'Other' ? 'Type the odds you see.' : `No free live feed for ${book} yet. Type the odds you see on their app.`; return; }
   if (!house.oddsKey) { el.textContent = 'Add your free Odds API key in GOD MODE, House controls, to see this book live.'; return; }
   const g = rawGame(b.gameId);
   if (!g || !OA_SPORT[g.lg] || !b.btype) { el.textContent = 'Live odds only work for bets on a listed game. Type the odds you see.'; return; }

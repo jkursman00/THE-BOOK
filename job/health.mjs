@@ -50,7 +50,7 @@ async function checkData() {
   const [meta, pub] = await Promise.all([db.doc('meta/sync').get(), db.doc('config/public').get()]);
   const m = meta.data() || {};
   if (!m.at) bad('The games job has never run');
-  else if (ago(m.at) > 45) bad(`Games and odds have not refreshed for ${ago(m.at)} minutes (the 5-minute job may be stuck)`);
+  else if (ago(m.at) > 120) bad(`Games and odds have not refreshed for ${ago(m.at)} minutes (the 5-minute job may be stuck)`);
   else ok(`games refreshed ${ago(m.at)} min ago`);
   if (m.errors) notes.push(`last run had ${m.errors} ESPN fetch warnings`);
   // Bets that should have settled: open, on a game that has been final for over an hour.

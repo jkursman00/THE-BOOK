@@ -1,0 +1,33 @@
+name: Daily health check
+# Once a day: make sure the live site loads without errors, games and odds are refreshing,
+# and bets are settling. Sends a phone alert (ntfy) only if something is wrong.
+# Uses no Odds API credits.
+on:
+  schedule:
+    - cron: '0 13 * * *'   # 8 AM Eastern (9 AM during daylight time)
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: health
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Run the checks
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$FIREBASE_SA" ]; then echo "FIREBASE_SA secret not set yet; skipping."; exit 0; fi
+          node job/health.mjs

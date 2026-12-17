@@ -41,6 +41,11 @@ export function parseGame(e) {
     home: t.home.team.shortDisplayName || t.home.team.displayName, ha: t.home.team.abbreviation || '',
     as: parseInt(t.away.score || 0, 10) || 0, hs: parseInt(t.home.score || 0, 10) || 0,
   };
+  // team logos (ESPN CDN only)
+  for (const [side, k] of [['away', 'al'], ['home', 'hl']]) {
+    const u = t[side].team.logo || '';
+    if (/^https:\/\/a\.espncdn\.com\//.test(u)) g[k] = u;
+  }
   const o = (c.odds || [null])[0];
   if (o && st.state === 'pre') {
     if (o.spread != null) g.spread = o.spread;

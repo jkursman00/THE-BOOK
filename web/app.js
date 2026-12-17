@@ -25,7 +25,18 @@ const ms = (t) => (t && typeof t.toMillis === 'function' ? t.toMillis() : +t || 
 const isBook = (n) => String(n).trim().toLowerCase() === BOOK.toLowerCase();
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
 const newId = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const status = (t) => { $('#status').textContent = t; };
+// Status line: short notices fade back to the normal line after a few seconds.
+let baseStatus = '', statusT = 0;
+// Team logo from ESPN's CDN (hidden if it fails to load).
+const logo = (u) => (u && /^https:\/\/a\.espncdn\.com\//.test(u) ? `<img class="tl" src="${esc(u)}" alt="" loading="lazy" decoding="async" width="22" height="22" onerror="this.style.visibility='hidden'">` : '<span class="tl"></span>');
+const gameLogos = (id) => { const g = id ? rawGame(id) : null; return g && (g.al || g.hl) ? `<span class="tls">${logo(g.al)}${logo(g.hl)}</span>` : ''; };
+// Small confirmation popup at the bottom of the screen.
+let toastT = 0;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; el.classList.remove('out'); clearTimeout(toastT); toastT = setTimeout(() => { el.classList.add('out'); toastT = setTimeout(() => { el.hidden = true; }, 300); }, 3200); }
+const status = (t, keep) => {
+  $('#status').textContent = t; clearTimeout(statusT);
+  if (keep) baseStatus = t; else statusT = setTimeout(() => { $('#status').textContent = baseStatus; }, 6000);
+};
 const errMsg = (x) => {
   const c = x?.code || '';
   if (c === 'permission-denied') return 'The book refused this. The line may have moved, the game may have started, or it is over your limit. Reload and try again.';
@@ -84,7 +95,9 @@ const games = () => {
     for (const g0 of d.games || []) {
       const g = { ...g0, ...(live[g0.id] || {}), lg: d.lg, key: d.lg + '-' + d.date };
       const ln = lines[g.id];
-      g.px = ln && ln.state === 'pre' && g.state === 'pre' ? ln.px || {} : {};
+      // Betting closes at the scheduled start, even if ESPN still says pre-game (the database rules do the same).
+      g.locked = g.state === 'pre' && Date.parse(g.start) <= Date.now();
+      g.px = ln && ln.state === 'pre' && g.state === 'pre' && !g.locked ? ln.px || {} : {};
       g.promo = !!(ln && ln.promo && g.state === 'pre');
       out.push(g);
     }
@@ -104,7 +117,14 @@ function mapBet(id, v) {
 function rebuild() {
   bets = rawBets.map(([id, v]) => mapBet(id, v)).sort((x, y) => x.createdAt - y.createdAt || (x.id < y.id ? -1 : 1));
   const cnt = {};
-  bets.forEach((b, i) => { b.num = 1000 + i + 1; if (b.uid) { cnt[b.uid] = (cnt[b.uid] || 0) + 1; b.seq = cnt[b.uid]; } });
+  // Each friend's bets are numbered #1, #2… (the same number they see). Friend-vs-friend custom bets are #C1, #C2…
+  bets.forEach((b, i) => {
+    b.num = 1000 + i + 1;
+    const k = b.uid || '~custom'; cnt[k] = (cnt[k] || 0) + 1;
+    if (b.uid) b.seq = cnt[k];
+    b.no = b.uid ? '#' + cnt[k] : '#C' + cnt[k];
+    b.ref = b.uid ? b.a + ' ' + b.no : b.no;
+  });
 }
 const myBets = () => bets.filter((b) => user && b.uid === user.uid);
 const vb = () => (isPlayer() ? myBets() : bets);
@@ -219,14 +239,14 @@ $('#xlsBtn').addEventListener('click', exportXlsx);
 /* ---------- player view ---------- */
 function renderPlayer() {
   const m = myBal(), open = myBets().filter((b) => b.status === 'Open').length;
-  $('#kpis').innerHTML = [[money(m.avail), 'BB left'], [money(m.risk), 'at risk'], [sgn(m.net), 'won / lost so far']].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  $('#kpis').innerHTML = [[money(m.avail), 'left to bet'], [money(m.risk), 'at risk'], [sgn(m.net), 'won / lost so far']].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
   $('#mineK').innerHTML = [[money(m.avail), 'BB available'], [money(m.start), 'Started with'], [money(m.risk), 'On open bets'], [sgn(m.net), 'Net so far'], [open, 'Open bets'], [m.w + '-' + m.l, 'Wins-losses']].map(([v, l]) => `<div class="kg"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
   const list = myBets().sort((x, y) => y.seq - x.seq);
   $('#mineR').innerHTML = list.length ? list.map((b) => {
     const g = gameById(b.gameId), started = b.start && Date.parse(b.start) <= Date.now();
     const lv = g && g.state === 'in' && b.status === 'Open' ? `<div class="livepill pos">${esc(g.away)} ${esc(g.as)}, ${esc(g.home)} ${esc(g.hs)} · ${esc(g.detail)}${((r) => (r === 'Won' ? ' · you are winning' : r === 'Lost' ? ' · you are losing' : ' · even'))(grade(b, g))}</div>` : '';
     const acts = b.status === 'Open' && !started ? `<button class="sm" type="button" data-pcancel="${esc(b.id)}">Cancel</button>` : '<span class="note">Locked</span>';
-    return `<tr><td class="n">${b.seq}</td><td>${esc(b.gameLabel || '')}</td><td><strong>${esc(b.pickLabel || b.terms)}</strong><div class="note">${esc(b.odds || '')}</div>${b.result ? `<div class="note">${esc(b.result)}</div>` : ''}${lv}</td><td class="n">${money(b.stakeA)} / ${money(b.stakeB)}</td><td><span class="st ${esc(b.status)}">${esc(b.status === 'Won' ? 'You won' : b.status === 'Lost' ? 'You lost' : b.status)}</span></td><td>${acts}</td></tr>`;
+    return `<tr><td class="n">#${b.seq}</td><td>${gameLogos(b.gameId)}${esc(b.gameLabel || '')}</td><td><strong>${esc(b.pickLabel || b.terms)}</strong><div class="note">${esc(b.odds || '')}</div>${b.result ? `<div class="note">${esc(b.result)}</div>` : ''}${lv}</td><td class="n">${money(b.stakeA)} / ${money(b.stakeB)}</td><td><span class="st ${esc(b.status)}">${esc(b.status === 'Won' ? 'You won' : b.status === 'Lost' ? 'You lost' : b.status)}</span></td><td>${acts}</td></tr>`;
   }).join('') : '<tr><td colspan="6" class="muted">No bets yet. Pick a line on the Games tab.</td></tr>';
 }
 document.addEventListener('click', async (e) => {
@@ -243,6 +263,7 @@ document.addEventListener('click', async (e) => {
     w.update(doc(db, 'config/bk'), { exposureC: increment(-b.winC), lastBet: b.id });
     await w.commit();
     ntfy(`${ME?.name || 'A player'} cancelled: ${b.pickLabel} (${money(b.stakeA)})`, 'THE BOOK: bet cancelled');
+    toast(`Bet cancelled. ${money(b.stakeA)} is back in your balance.`);
   } catch (x) { status('Could not cancel: ' + errMsg(x)); c.disabled = false; }
 });
 
@@ -282,6 +303,7 @@ $('#fundF').addEventListener('submit', async (e) => {
     w.update(doc(db, 'users/' + uid), { adjC: increment(amtC) });
     await w.commit();
     $('#fAmt').value = ''; $('#fNote').value = ''; $('#fErr').textContent = '';
+    toast(`Posted ${sgn(amtC / 100)} to ${users[uid]?.name || 'the player'}.`);
   } catch (x) { $('#fErr').textContent = 'Could not save: ' + errMsg(x); }
 });
 
@@ -339,7 +361,7 @@ $('#supGo').addEventListener('click', async () => {
     await setDoc(doc(db, 'msgs/' + newId('m')), { uid: user.uid, name: (ME?.name || 'Player').slice(0, 30), text: q, at: serverTimestamp(), done: false });
     ntfy(`${ME?.name || 'A player'}: ${q.slice(0, 140)}`, 'THE BOOK: support message');
     $('#supQ').value = '';
-    out.textContent = 'Sent. The book owner will get back to you.';
+    out.textContent = 'Sent. The book owner will get back to you.'; toast('Message sent to the book owner.');
   } catch (x) { out.textContent = 'Could not send: ' + errMsg(x); }
   $('#supGo').disabled = false;
 });
@@ -391,7 +413,7 @@ function renderKpis() {
   $('#kpis').innerHTML = [[k$(bkk.roll), 'book bankroll'], [k$(bkk.exp), 'book at risk'], [k$(bkk.avail), 'book can cover'], [open.length, 'open bets'], [lv.length, 'live now']].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
 }
 function lineBtn(g, btype, pick, top, sub, line, odds) {
-  if (g.state !== 'pre') return '<span class="ln off">–</span>';
+  if (g.state !== 'pre' || g.locked) return '<span class="ln off">–</span>';
   return `<button type="button" class="ln" data-g="${esc(g.id)}" data-t="${btype}" data-p="${pick}" data-l="${esc(line ?? '')}" data-o="${esc(odds ?? '')}">${esc(top)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
 }
 function cmpRows(a, b) {
@@ -561,16 +583,23 @@ function renderHedge() {
   for (const b of done) { const r = hedgeResult(b, hedges[b.id]); if (r.v != null) realized += r.v; else if (r.ifWin != null) { locked += r.ifWin; hedgedOpen++; } }
   $('#hdK').innerHTML = [[n, 'Need hedging'], [money(owedUn), 'Unhedged: you pay if they win'], [hedgedOpen, 'Hedged, waiting'], [sgn(r2(locked)), 'Profit if all hedged bets win'], [sgn(r2(realized)), 'Realized hedge result']].map(([v, l]) => `<div class="kg"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
   if (!document.activeElement?.closest('#hdQ')) {
+    // Keep what was picked or typed in each row when the table refreshes in the background.
+    const keep = {};
+    document.querySelectorAll('#hdQ tr[data-hb]').forEach((tr) => { keep[tr.dataset.hb] = { book: tr.querySelector('.hb-book').value, odds: tr.querySelector('.hb-odds').value, live: tr.querySelector('.hb-live').innerHTML, cls: tr.querySelector('.hb-live').className }; });
     $('#hdQ').innerHTML = q.length ? q.map((b) => {
       const base = baseOdds(b), started = b.start && Date.parse(b.start) <= Date.now(), be = base ? edgeOf(b, base, b.stakeA) : null;
       const when = b.start ? new Date(b.start).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
-      return `<tr data-hb="${esc(b.id)}"><td class="n">${b.num}</td><td><strong>${esc(b.a)}</strong>: ${esc(b.pickLabel || b.terms)}<div class="note">${esc(b.gameLabel || '')}</div></td><td>${esc(when)}${started ? ' <span class="st Disputed">started</span>' : ''}</td><td class="n">${money(b.stakeA)} / ${money(b.stakeB)}<div class="note">${esc(b.odds || '')}</div></td><td>${base ? `DraftKings ${esc(base)}<div class="note ${be >= 0 ? 'pos' : 'neg'}">edge ${sgn(be)} vs friend's price</div>` : '<span class="muted">Enter what you see</span>'}</td><td><div style="display:grid;gap:6px"><button class="sm" type="button" data-best>Best price</button><select class="hb-book" aria-label="Outside book">${BOOKS.map((x) => `<option>${x}</option>`).join('')}</select><input class="hb-odds" placeholder="Odds, e.g. -105 or +120" value="${esc(base)}" aria-label="Outside odds"><div class="note hb-edge"></div><div class="note hb-live"></div></div></td><td><div class="acts"><button class="sm pri" type="button" data-hedge="${esc(b.id)}">Mark hedged</button><button class="sm" type="button" data-skip="${esc(b.id)}">Skip</button></div></td></tr>`;
+      return `<tr data-hb="${esc(b.id)}"><td class="n">${esc(b.no)}</td><td><strong>${esc(b.a)}</strong>: ${esc(b.pickLabel || b.terms)}<div class="note">${esc(b.gameLabel || '')}</div></td><td>${esc(when)}${started ? ' <span class="st Disputed">started</span>' : ''}</td><td class="n">${money(b.stakeA)} / ${money(b.stakeB)}<div class="note">${esc(b.odds || '')}</div></td><td>${base ? `DraftKings ${esc(base)}<div class="note ${be >= 0 ? 'pos' : 'neg'}">edge ${sgn(be)} vs friend's price</div>` : '<span class="muted">Enter what you see</span>'}</td><td><div style="display:grid;gap:6px"><button class="sm" type="button" data-best>Best price</button><select class="hb-book" aria-label="Outside book">${BOOKS.map((x) => `<option>${x}</option>`).join('')}</select><input class="hb-odds" placeholder="Odds, e.g. -105 or +120" value="${esc(base)}" aria-label="Outside odds"><div class="note hb-edge"></div><div class="note hb-live"></div></div></td><td><div class="acts"><button class="sm pri" type="button" data-hedge="${esc(b.id)}">Mark hedged</button><button class="sm" type="button" data-skip="${esc(b.id)}">Skip</button></div></td></tr>`;
     }).join('') : '<tr><td colspan="7" class="muted">Nothing waiting.</td></tr>';
-    document.querySelectorAll('#hdQ tr[data-hb]').forEach((tr) => updEdge(tr));
+    document.querySelectorAll('#hdQ tr[data-hb]').forEach((tr) => {
+      const k = keep[tr.dataset.hb];
+      if (k) { tr.querySelector('.hb-book').value = k.book; tr.querySelector('.hb-odds').value = k.odds; tr.querySelector('.hb-live').innerHTML = k.live; tr.querySelector('.hb-live').className = k.cls; }
+      updEdge(tr);
+    });
   }
   $('#hdD').innerHTML = done.length ? done.sort((a, b) => b.num - a.num).map((b) => {
     const h = hedges[b.id], r = hedgeResult(b, h);
-    return `<tr><td class="n">${b.num}</td><td>${esc(b.a)}: ${esc(b.pickLabel || b.terms)}</td><td>${esc(h.book)} ${esc(h.odds)}</td><td class="n">${money(h.stake)}</td><td>${esc(r.label)}</td><td class="n ${r.v > 0 ? 'pos' : r.v < 0 ? 'neg' : ''}">${r.v != null ? sgn(r.v) : r.ifWin != null ? 'wins ' + sgn(r.ifWin) : ''}</td></tr>`;
+    return `<tr><td class="n">${esc(b.no)}</td><td>${esc(b.a)}: ${esc(b.pickLabel || b.terms)}</td><td>${esc(h.book)} ${esc(h.odds)}</td><td class="n">${money(h.stake)}</td><td>${esc(r.label)}</td><td class="n ${r.v > 0 ? 'pos' : r.v < 0 ? 'neg' : ''}">${r.v != null ? sgn(r.v) : r.ifWin != null ? 'wins ' + sgn(r.ifWin) : ''}</td></tr>`;
   }).join('') : '<tr><td colspan="6" class="muted">No hedges logged yet.</td></tr>';
 }
 function updEdge(tr) {
@@ -674,6 +703,7 @@ document.addEventListener('click', async (e) => {
     const odds = tr.querySelector('.hb-odds').value.trim().replace('−', '-');
     if (!ratioOf(odds)) { status('Enter the outside odds first, like -105 or +120.'); return; }
     await setDoc(doc(db, 'hedges/' + id), { book: tr.querySelector('.hb-book').value, odds, stake: b.stakeA, r: ratioOf(odds), at: Date.now() });
+    toast(`Hedge logged: ${tr.querySelector('.hb-book').value} ${odds}.`);
   } catch (x) { status('Could not save hedge: ' + errMsg(x)); }
 });
 
@@ -699,41 +729,47 @@ function renderBoard() {
   const lgs = Object.keys(LG).filter((k) => all.some((g) => g.lg === k));
   $('#lgChips').innerHTML = ['all', ...lgs].map((k) => `<button type="button" class="chip" data-lg="${k}" aria-pressed="${lg === k}">${k === 'all' ? 'All' : LG[k]}</button>`).join('');
   const now = Date.now();
-  const list = all.filter((g) => (lg === 'all' || g.lg === lg) && (g.state !== 'post' || now - Date.parse(g.start) < 36e5 * 30)).sort((x, y) => (x.state === 'in' ? -1 : 0) - (y.state === 'in' ? -1 : 0) || Date.parse(x.start) - Date.parse(y.start));
-  if (!list.length) { $('#board').innerHTML = `<div class="empty">${Object.keys(gdocs).length ? 'No games on the board for this league right now.' : 'No games loaded yet. They appear a few minutes after the book is set up.'}</div>`; return; }
+  const pl0 = isPlayer(), mineG = new Set(vb().map((b) => b.gameId));
+  let hiddenN = 0;
+  // Friends only see games they can bet on, games in progress or just finished, and games they have a bet on.
+  const shown = (g) => { if (!pl0 || mineG.has(g.id) || g.state !== 'pre' || Object.keys(g.px).length) return true; hiddenN++; return false; };
+  const list = all.filter((g) => (lg === 'all' || g.lg === lg) && (g.state !== 'post' || now - Date.parse(g.start) < 36e5 * 30) && shown(g)).sort((x, y) => (x.state === 'in' ? -1 : 0) - (y.state === 'in' ? -1 : 0) || Date.parse(x.start) - Date.parse(y.start));
+  const more = hiddenN ? `<p class="note" style="margin:18px 0 0">${hiddenN} more game${hiddenN === 1 ? '' : 's'} will show here once odds are posted.</p>` : '';
+  if (!list.length) { $('#gameList').innerHTML = `<div class="empty">${Object.keys(gdocs).length ? 'No games with odds for this league right now. Check back soon.' : 'No games loaded yet. They appear a few minutes after the book is set up.'}</div>` + more; return; }
   const byDay = {};
   for (const g of list) { const k = g.state === 'in' ? 'Live now' : new Date(g.start).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }); (byDay[k] ??= []).push(g); }
   const pl = isPlayer();
   const cell = (g, key, btype, pick, top) => {
     const p = g.px[key];
     if (p) return lineBtn(g, btype, pick, top(p), btype === 'ml' ? (g.promo ? 'promo' : '') : p.odds + (g.promo ? ' promo' : ''), p.line, p.odds);
-    if (pl || g.state !== 'pre') return '<span class="ln off">–</span>';
+    if (pl || g.state !== 'pre' || g.locked) return '<span class="ln off">–</span>';
     return lineBtn(g, btype, pick, btype === 'ml' ? 'Win' : btype === 'spread' ? 'Spread' : pick === 'over' ? 'Over' : 'Under', btype === 'ml' ? 'pick' : 'set line', btype === 'ml' ? null : 0, btype === 'ml' ? '' : '-110');
   };
-  $('#board').innerHTML = Object.entries(byDay).map(([day, gs]) => `<div class="day">${esc(day)}</div><div class="games">${gs.map((g) => {
+  $('#gameList').removeAttribute('aria-busy');
+  $('#gameList').innerHTML = Object.entries(byDay).map(([day, gs]) => `<div class="day">${esc(day)}</div><div class="games">${gs.map((g) => {
     const t = new Date(g.start).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
     const info = `<button type="button" class="sm" data-det="${esc(g.id)}" style="min-height:28px;margin-left:8px">Info</button>` + (g.state === 'pre' ? `<button type="button" class="sm" data-help="${esc(g.id)}" style="min-height:28px;margin-left:6px">Helper</button>` : '');
-    const hdr = g.state === 'in' ? `<span class="live">${esc(g.detail)}</span> <span class="note">· betting closed</span>` : g.state === 'post' ? `<span>${esc(g.detail || 'Final')}</span>` : `<span>${esc(t)}</span>`;
+    const hdr = g.state === 'in' ? `<span class="live">${esc(g.detail)}</span> <span class="note">· betting closed</span>` : g.state === 'post' ? `<span>${esc(g.detail || 'Final')}</span>` : g.locked ? `<span>${esc(t)}</span> <span class="note">· starting, betting closed</span>` : `<span>${esc(t)}</span>`;
     const showSc = g.state !== 'pre';
     const lead = (s) => (showSc && ((s === 'a' && g.as > g.hs) || (s === 'h' && g.hs > g.as)) ? ' lead' : '');
     const gb = vb().filter((b) => b.gameId === g.id && b.status !== 'Cancelled');
     return `<div class="g"><div class="gh"><span>${hdr}${info}</span><span>${esc(LG[g.lg] || g.lg)}${g.book ? ' · ' + esc(g.book) : ''}</span></div>
 <div class="lines"><span></span><span class="hd">Spread</span><span class="hd">Total</span><span class="hd">Money</span>
-<div class="team${lead('a')}"><span>${esc(g.away)}</span>${showSc ? `<span class="sc">${esc(g.as)}</span>` : ''}</div>
+<div class="team${lead('a')}"><span class="tn">${logo(g.al)}<span>${esc(g.away)}</span></span>${showSc ? `<span class="sc">${esc(g.as)}</span>` : ''}</div>
 ${cell(g, 'spread_away', 'spread', 'away', (p) => fmtLine(p.line))}
 ${cell(g, 'total_over', 'total', 'over', (p) => 'O ' + p.line)}
 ${cell(g, 'ml_away', 'ml', 'away', (p) => p.odds)}
-<div class="team${lead('h')}"><span>${esc(g.home)}</span>${showSc ? `<span class="sc">${esc(g.hs)}</span>` : ''}</div>
+<div class="team${lead('h')}"><span class="tn">${logo(g.hl)}<span>${esc(g.home)}</span></span>${showSc ? `<span class="sc">${esc(g.hs)}</span>` : ''}</div>
 ${cell(g, 'spread_home', 'spread', 'home', (p) => fmtLine(p.line))}
 ${cell(g, 'total_under', 'total', 'under', (p) => 'U ' + p.line)}
 ${cell(g, 'ml_home', 'ml', 'home', (p) => p.odds)}
-</div>${hchip(g)}${gb.length ? `<div class="gbets">${gb.map((b) => `#${b.seq || b.num} ${esc(b.a)}: ${esc(b.pickLabel)} vs ${esc(b.b)}${liveText(b, g)}`).join('<br>')}</div>` : ''}</div>`;
-  }).join('')}</div>`).join('');
+</div>${hchip(g)}${gb.length ? `<div class="gbets">${gb.map((b) => `${esc(b.no)} ${esc(b.a)}: ${esc(b.pickLabel)} vs ${esc(b.b)}${liveText(b, g)}`).join('<br>')}</div>` : ''}</div>`;
+  }).join('')}</div>`).join('') + more;
 }
 function statusLabel(b) { return b.status === 'Won' ? 'Won · ' + b.a : b.status === 'Lost' ? 'Lost · ' + b.b + ' won' : b.status; }
 function renderBets() {
   const fs = $('#fStatus').value, ft = $('#fText').value.trim().toLowerCase();
-  const list = bets.filter((b) => (!fs || b.status === fs) && (!ft || [b.a, b.b, b.terms, b.pickLabel, b.gameLabel].join(' ').toLowerCase().includes(ft))).sort((x, y) => y.num - x.num);
+  const list = bets.filter((b) => (!fs || b.status === fs) && (!ft || [b.a, b.b, b.terms, b.pickLabel, b.gameLabel, b.no].join(' ').toLowerCase().includes(ft))).sort((x, y) => y.num - x.num);
   $('#rows').innerHTML = list.length ? list.map((b) => {
     const g = b.gameId ? gameById(b.gameId) : null;
     const mk = /^https:\/\//.test(b.market || '') ? ` · <a href="${esc(b.market)}" target="_blank" rel="noopener">market</a>` : '';
@@ -741,7 +777,7 @@ function renderBets() {
     const lv = g && g.state === 'in' && b.status === 'Open' ? `<div class="livepill pos">${esc(g.away)} ${esc(g.as)}, ${esc(g.home)} ${esc(g.hs)} · ${esc(g.detail)}${((r) => (r === 'Won' ? ' · ' + esc(b.a) + ' winning' : r === 'Lost' ? ' · ' + esc(b.b) + ' winning' : ' · even'))(grade(b, g))}</div>` : '';
     const started = b.start && Date.parse(b.start) <= Date.now(), isOpen = b.status === 'Open', locked = !(isOpen || b.status === 'Disputed');
     const acts = locked ? '<span class="note">Locked</span>' : `<button class="sm" type="button" data-act="settle" data-id="${esc(b.id)}">Settle</button>${isOpen ? `<button class="sm" type="button" data-act="dispute" data-id="${esc(b.id)}">Dispute</button>` : ''}${isOpen ? `<button class="sm" type="button" data-act="cancel" data-id="${esc(b.id)}">${started ? 'Void' : 'Cancel'}</button>` : ''}`;
-    return `<tr><td class="n">${b.num}</td><td>${fmtD(b.date)}</td><td><strong>${esc(b.a)}</strong> vs <strong>${esc(b.b)}</strong>${b.uid ? '<div class="note">player account</div>' : ''}</td><td>${b.gameLabel ? `<div class="note">${esc(b.gameLabel)}</div>` : ''}${esc(b.terms)}${b.result ? `<div class="note">${esc(b.result)}</div>` : ''}${lv}</td><td class="n">${money(b.stakeA)} / ${money(b.stakeB)}${b.odds ? '<br><span class="note">' + esc(b.odds) + '</span>' : ''}${mk}</td><td>${esc(b.due)}</td><td><span class="st ${esc(b.status)}">${esc(statusLabel(b))}</span>${disp}</td><td><div class="acts">${acts}</div></td></tr>`;
+    return `<tr><td class="n">${esc(b.no)}</td><td>${fmtD(b.date)}</td><td><strong>${esc(b.a)}</strong> vs <strong>${esc(b.b)}</strong>${b.uid ? '<div class="note">player account</div>' : ''}</td><td>${b.gameLabel ? `<div class="note">${esc(b.gameLabel)}</div>` : ''}${esc(b.terms)}${b.result ? `<div class="note">${esc(b.result)}</div>` : ''}${lv}</td><td class="n">${money(b.stakeA)} / ${money(b.stakeB)}${b.odds ? '<br><span class="note">' + esc(b.odds) + '</span>' : ''}${mk}</td><td>${esc(b.due)}</td><td><span class="st ${esc(b.status)}">${esc(statusLabel(b))}</span>${disp}</td><td><div class="acts">${acts}</div></td></tr>`;
   }).join('') : `<tr><td colspan="8" class="muted">${bets.length ? 'No bets match.' : 'No bets yet. Pick a line on the Games tab or add a custom bet.'}</td></tr>`;
 }
 function renderPeople() {
@@ -795,7 +831,7 @@ function renderGod() {
   }
   ev.sort((a, b) => b.t - a.t);
   $('#feed').innerHTML = ev.length ? '<div class="feed">' + ev.slice(0, 12).map((e) => {
-    const w = e.s === 'Open' ? `${esc(e.b.a)} bet ${money(e.b.stakeA)} vs ${esc(e.b.b)}` : e.s === 'Won' ? `#${e.b.num} ${esc(e.b.a)} won${e.auto ? ' (auto)' : ''}` : e.s === 'Lost' ? `#${e.b.num} ${esc(e.b.b)} won${e.auto ? ' (auto)' : ''}` : `#${e.b.num} ${esc(e.s)}`;
+    const w = e.s === 'Open' ? `${esc(e.b.a)} bet ${money(e.b.stakeA)} vs ${esc(e.b.b)}` : e.s === 'Won' ? `${esc(e.b.ref)} ${esc(e.b.a)} won${e.auto ? ' (auto)' : ''}` : e.s === 'Lost' ? `${esc(e.b.ref)} ${esc(e.b.b)} won${e.auto ? ' (auto)' : ''}` : `${esc(e.b.ref)} ${esc(e.s)}`;
     return `<div class="fi"><span>${w}<br><span class="note">${esc(e.b.pickLabel || e.b.terms)}</span></span><span class="note" style="white-space:nowrap">${new Date(e.t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></div>`;
   }).join('') + '</div>' : '<p class="muted">Nothing yet.</p>';
   const ib = Object.entries(msgs).sort((a, b) => ms(b[1].at) - ms(a[1].at));
@@ -915,7 +951,7 @@ $('#cfgF').addEventListener('submit', async (e) => {
       }
       await wb.commit();
     }
-    $('#cErr').textContent = ''; document.activeElement?.blur(); status('Settings saved.');
+    $('#cErr').textContent = ''; document.activeElement?.blur(); toast('Settings saved.');
   } catch (x) { $('#cErr').textContent = 'Could not save: ' + errMsg(x); }
 });
 $('#fStatus').addEventListener('change', renderBets);
@@ -927,13 +963,13 @@ function render() {
   if (isPlayer()) { renderPlayer(); renderBoard(); renderFunds(); }
   else {
     renderGod(); renderPromo(); renderHedge(); renderFunds(); renderKpis(); renderBoard(); renderBets(); renderPeople(); renderDues();
-    $('#people').innerHTML = people().sort().map((k) => `<option value="${esc(k)}">`).join('');
+    $('#peopleList').innerHTML = people().sort().map((k) => `<option value="${esc(k)}">`).join('');
   }
   $('#customBtn').hidden = isPlayer();
   $('#modeBtn').hidden = !isAdm;
   $('#modeBtn').textContent = mode === 'god' ? 'Preview player view' : 'Back to GOD MODE';
   renderHelp();
-  $('#modeTag').innerHTML = isPlayer() ? (ME ? '<span class="god">' + esc(ME.name.toUpperCase()) + ' MODE</span> BB' + (isAdm ? ' · preview' : '') : 'Welcome') : 'Owner view <span class="god">GOD MODE</span>';
+  $('#modeTag').innerHTML = isPlayer() ? (ME ? 'Signed in as <span class="god">' + esc(ME.name.toUpperCase()) + '</span>' + (isAdm ? ' · preview' : '') : isAdm ? 'Player preview' : 'Welcome') : 'Owner view <span class="god">GOD MODE</span>';
   route();
 }
 const views = ['god', 'hedge', 'board', 'bets', 'people', 'dues', 'mine', 'funds', 'help', 'join'];
@@ -958,7 +994,7 @@ function route() {
   }
   document.querySelectorAll('.joinAmt').forEach((el) => { el.textContent = money(cfg().play); });
 }
-addEventListener('hashchange', route);
+addEventListener('hashchange', () => { route(); if (!$('#app').hidden) window.scrollTo(0, 0); });
 $('#modeBtn').addEventListener('click', () => { mode = mode === 'god' ? 'play' : 'god'; location.hash = ''; render(); });
 
 /* ---------- bet slip ---------- */
@@ -991,13 +1027,16 @@ function openSlip(s) {
   $('#sOdds').readOnly = !!s.p;
   if (isG) {
     const g = s.g;
-    $('#slipGame').textContent = `${LG[g.lg] || ''} · ${g.away} at ${g.home} · ${new Date(g.start).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`;
+    $('#slipGame').innerHTML = `<span class="tls">${logo(g.al)}${logo(g.hl)}</span>${esc(`${LG[g.lg] || ''} · ${g.away} at ${g.home} · ${new Date(g.start).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`)}`;
     $('#sLine').value = s.line ?? '';
     $('#sDue').value = 'Final score, ' + new Date(g.start).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     $('#slipT').textContent = 'Bet slip';
   } else { $('#slipT').textContent = 'Custom bet'; $('#sOdds').value = 'Even'; }
   $('#sB').value = BOOK;
   $('#abF').hidden = pl;
+  $('label[for=sSA]').textContent = pl ? 'Your stake (BB)' : 'Bettor risks (BB)';
+  $('label[for=sSB]').textContent = pl ? 'To win (BB)' : 'Against risks (BB)';
+  $('.qmax').hidden = !pl;
   $('#sGo').disabled = pl && isAdm;
   $('#sGo').textContent = pl && isAdm ? 'Preview only' : 'Place bet';
   if (pl) { $('#sA').value = ME ? ME.name : ''; $('#sDue').readOnly = true; } else $('#sDue').readOnly = false;
@@ -1009,6 +1048,14 @@ function pickLabel() { if (!slip?.g) return ''; const L = slip.p ? slip.p.line :
 function updPick() { if (slip?.g) $('#slipPick').textContent = pickLabel(); }
 $('#sLine').addEventListener('input', updPick);
 $('#sSA').addEventListener('input', updSlip);
+document.addEventListener('click', (e) => {
+  const q = e.target.closest('[data-q]');
+  if (!q) return;
+  let v = q.dataset.q;
+  if (v === 'max') v = isPlayer() ? Math.max(0, myBal().avail) : '';
+  if (v === '' || !(+v > 0)) return;
+  $('#sSA').value = (+v).toFixed(2).replace(/\.00$/, ''); updSlip(); $('#sSA').focus();
+});
 $('#sB').addEventListener('input', updSlip);
 $('#sSB').addEventListener('input', () => { if (!isBook($('#sB').value)) $('#sSB').dataset.touched = '1'; });
 document.addEventListener('click', (e) => {
@@ -1042,7 +1089,7 @@ $('#fSlip').addEventListener('submit', async (e) => {
   if (!pl && isBook(b)) { const bkk = bank(); if (winC / 100 > bkk.avail + 0.004) { err.textContent = `The Book can only cover ${money(Math.max(0, bkk.avail))} more right now. Lower the stake.`; return; } }
   if (pl) {
     if (!ME) { err.textContent = 'Finish setting up your account first.'; return; }
-    if (!slip.g || slip.g.state !== 'pre' || !slip.p) { err.textContent = 'Only games that have not started can be bet on.'; return; }
+    if (!slip.g || slip.g.state !== 'pre' || !slip.p || Date.parse(slip.g.start) <= Date.now()) { err.textContent = 'This game has started, so betting is closed.'; return; }
     if (riskC > toC(myBal().avail)) { err.textContent = 'Not enough BB in your account for that bet.'; return; }
   }
   const mkt = $('#sMkt').value.trim();
@@ -1077,6 +1124,7 @@ $('#fSlip').addEventListener('submit', async (e) => {
     await w.commit();
     if (pl) ntfy(`${a}: ${d.pickLabel} (${d.odds}) for ${money(riskC / 100)} to win ${money(winC / 100)}. ${d.gameLabel}`);
     $('#dSlip').close();
+    toast(`Bet placed: ${d.pickLabel || 'custom bet'} · ${money(riskC / 100)} to win ${money(winC / 100)}`);
     location.hash = pl ? 'mine' : 'bets';
   } catch (x) { err.textContent = 'Could not place bet: ' + errMsg(x); }
   $('#sGo').disabled = false;
@@ -1090,18 +1138,18 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   act = { kind: btn.dataset.act, b };
   $('#aErr').textContent = '';
-  $('#aTerms').textContent = `#${b.num} · ${b.a} vs ${b.b}: ${b.terms}`;
+  $('#aTerms').textContent = `${b.ref} · ${b.a} vs ${b.b}: ${b.terms}`;
   const body = $('#aBody');
   if (act.kind === 'settle') {
-    $('#aT').textContent = 'Settle bet #' + b.num; $('#aGo').textContent = 'Settle';
+    $('#aT').textContent = 'Settle bet ' + b.ref; $('#aGo').textContent = 'Settle';
     const g = b.gameId ? gameById(b.gameId) : null, sugg = g && g.state === 'post' ? grade(b, g) : '';
     body.innerHTML = `<div style="display:grid;gap:12px"><div><label for="aRes">Result</label><select id="aRes"><option value="">Choose…</option><option value="Won">${esc(b.a)} won (gets ${money(b.stakeB)})</option><option value="Lost">${esc(b.b)} won (gets ${money(b.stakeA)})</option><option value="Push">Push, no money moves</option></select></div><div><label for="aNote">Final score or proof</label><input id="aNote"></div></div>`;
     if (sugg) { $('#aRes').value = sugg; $('#aNote').value = `Final: ${g.away} ${g.as}, ${g.home} ${g.hs} (ESPN)`; }
   } else if (act.kind === 'dispute') {
-    $('#aT').textContent = 'Mark bet #' + b.num + ' disputed'; $('#aGo').textContent = 'Mark disputed';
+    $('#aT').textContent = 'Mark bet ' + b.ref + ' disputed'; $('#aGo').textContent = 'Mark disputed';
     body.innerHTML = `<div style="display:grid;gap:12px"><div><label for="aCA">${esc(b.a)}'s side</label><input id="aCA"></div><div><label for="aCB">${esc(b.b)}'s side</label><input id="aCB"></div></div>`;
   } else {
-    $('#aT').textContent = 'Cancel bet #' + b.num + '?'; $('#aGo').textContent = 'Cancel bet';
+    $('#aT').textContent = 'Cancel bet ' + b.ref + '?'; $('#aGo').textContent = 'Cancel bet';
     body.innerHTML = '<p style="margin:0">It stays in the book marked Cancelled, the stake returns, and no money moves.</p>';
   }
   $('#dAct').showModal();
@@ -1121,6 +1169,7 @@ $('#fAct').addEventListener('submit', async (e) => {
       await updateDoc(doc(db, 'bets/' + b.id), { status: 'Disputed', claimA: ca, claimB: cb });
     } else await closeBet(b.id, 'Cancelled');
     $('#dAct').close();
+    toast(act.kind === 'settle' ? `Bet ${b.ref} settled.` : act.kind === 'dispute' ? `Bet ${b.ref} marked disputed.` : `Bet ${b.ref} cancelled.`);
   } catch (x) { $('#aErr').textContent = 'Could not save: ' + errMsg(x); }
 });
 
@@ -1146,7 +1195,7 @@ async function pollLive() {
 
 /* ---------- data subscriptions ---------- */
 function stopAll() { unsubs.forEach((u) => u()); unsubs = []; }
-function sub(ref, fn) { unsubs.push(onSnapshot(ref, fn, (e) => status('Could not load: ' + errMsg(e)))); }
+function sub(ref, fn) { unsubs.push(onSnapshot(ref, fn, (e) => status('Could not load: ' + errMsg(e) + ' Reload the page to try again.', true))); }
 function start() {
   stopAll();
   const uid = user.uid;
@@ -1169,7 +1218,7 @@ function start() {
     sub(query(collection(db, 'funds'), where('uid', '==', uid)), (s) => { funds = {}; for (const d of s.docs) funds[d.id] = d.data(); render(); });
     sub(query(collection(db, 'msgs'), where('uid', '==', uid)), (s) => { msgs = {}; for (const d of s.docs) msgs[d.id] = d.data(); render(); });
   }
-  status(isAdm ? 'Live. Scores update from ESPN; prices refresh every few minutes.' : 'Book Bucks only · scores live, prices refresh every few minutes');
+  status(isAdm ? 'Live. Scores update from ESPN; prices refresh every few minutes.' : 'Book Bucks only · scores live, prices refresh every few minutes', true);
 }
 
 /* ---------- auth ---------- */

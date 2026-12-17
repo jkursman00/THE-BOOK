@@ -50,7 +50,7 @@ async function checkData() {
   const [meta, pub] = await Promise.all([db.doc('meta/sync').get(), db.doc('config/public').get()]);
   const m = meta.data() || {};
   if (!m.at) bad('The games job has never run');
-  else if (ago(m.at) > 120) bad(`Games and odds have not refreshed for ${ago(m.at)} minutes (the 5-minute job may be stuck)`);
+  else if (ago(m.at) > 30) bad(`Games and odds have not refreshed for ${ago(m.at)} minutes (the odds job may be stuck)`);
   else ok(`games refreshed ${ago(m.at)} min ago`);
   if (m.errors) notes.push(`last run had ${m.errors} ESPN fetch warnings`);
   // Bets that should have settled: open, on a game that has been final for over an hour.
@@ -84,7 +84,7 @@ async function checkActions() {
     if (!r.ok) continue;
     const runs = (await r.json()).workflow_runs || [];
     const fails = runs.filter((x) => x.conclusion === 'failure').length;
-    if (wf === 'sync.yml' && fails >= 3) bad(`The games job failed ${fails} of its last ${runs.length} runs`);
+    if (wf === 'sync.yml' && fails >= 2) bad(`The games job failed ${fails} of its last ${runs.length} runs`);
     if (wf === 'deploy.yml' && runs[0] && runs[0].conclusion === 'failure') bad('The last site update failed to deploy');
   }
 }

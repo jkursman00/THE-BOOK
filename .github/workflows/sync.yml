@@ -1,19 +1,22 @@
 name: Sync games and settle bets
-# Every 5 minutes: refresh the bettable line sheet from ESPN, settle finished games,
-# and send a backup alert if friend bets are waiting to be hedged.
+# Runs nearly nonstop: each run refreshes today's and tomorrow's odds about every minute
+# (the full 7-day window every 10 minutes), settles finished games, and sends a backup alert
+# if friend bets are waiting to be hedged. Each run lasts about 5.5 hours, then starts the next one.
+# The schedule below only restarts it if the chain ever stops.
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: sync
   cancel-in-progress: false
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,9 +30,15 @@ jobs:
           ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           SITE_URL: ${{ vars.SITE_URL }}
+          LOOP_MINUTES: '330'
         run: |
           if [ -z "$FIREBASE_SA" ]; then echo "FIREBASE_SA secret not set yet; skipping."; exit 0; fi
           node job/sync.mjs
+      - name: Start the next run
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST repos/${{ github.repository }}/actions/workflows/sync.yml/dispatches -f ref=main || true
       - name: Keep the schedule alive
         # GitHub pauses scheduled workflows after 60 days without commits.
         run: |

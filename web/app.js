@@ -564,7 +564,7 @@ function renderHedge() {
     $('#hdQ').innerHTML = q.length ? q.map((b) => {
       const base = baseOdds(b), started = b.start && Date.parse(b.start) <= Date.now(), be = base ? edgeOf(b, base, b.stakeA) : null;
       const when = b.start ? new Date(b.start).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
-      return `<tr data-hb="${esc(b.id)}"><td class="n">${b.num}</td><td><strong>${esc(b.a)}</strong>: ${esc(b.pickLabel || b.terms)}<div class="note">${esc(b.gameLabel || '')}</div></td><td>${esc(when)}${started ? ' <span class="st Disputed">started</span>' : ''}</td><td class="n">${money(b.stakeA)} / ${money(b.stakeB)}<div class="note">${esc(b.odds || '')}</div></td><td>${base ? `DraftKings ${esc(base)}<div class="note ${be >= 0 ? 'pos' : 'neg'}">edge ${sgn(be)} vs friend's price</div>` : '<span class="muted">Enter what you see</span>'}</td><td><div style="display:grid;gap:6px"><select class="hb-book" aria-label="Outside book">${BOOKS.map((x) => `<option>${x}</option>`).join('')}</select><input class="hb-odds" placeholder="Odds, e.g. -105 or +120" value="${esc(base)}" aria-label="Outside odds"><div class="note hb-edge"></div></div></td><td><div class="acts"><button class="sm pri" type="button" data-hedge="${esc(b.id)}">Mark hedged</button><button class="sm" type="button" data-skip="${esc(b.id)}">Skip</button></div></td></tr>`;
+      return `<tr data-hb="${esc(b.id)}"><td class="n">${b.num}</td><td><strong>${esc(b.a)}</strong>: ${esc(b.pickLabel || b.terms)}<div class="note">${esc(b.gameLabel || '')}</div></td><td>${esc(when)}${started ? ' <span class="st Disputed">started</span>' : ''}</td><td class="n">${money(b.stakeA)} / ${money(b.stakeB)}<div class="note">${esc(b.odds || '')}</div></td><td>${base ? `DraftKings ${esc(base)}<div class="note ${be >= 0 ? 'pos' : 'neg'}">edge ${sgn(be)} vs friend's price</div>` : '<span class="muted">Enter what you see</span>'}</td><td><div style="display:grid;gap:6px"><select class="hb-book" aria-label="Outside book">${BOOKS.map((x) => `<option>${x}</option>`).join('')}</select><input class="hb-odds" placeholder="Odds, e.g. -105 or +120" value="${esc(base)}" aria-label="Outside odds"><div class="note hb-edge"></div><div class="note hb-live"></div></div></td><td><div class="acts"><button class="sm pri" type="button" data-hedge="${esc(b.id)}">Mark hedged</button><button class="sm" type="button" data-skip="${esc(b.id)}">Skip</button></div></td></tr>`;
     }).join('') : '<tr><td colspan="7" class="muted">Nothing waiting.</td></tr>';
     document.querySelectorAll('#hdQ tr[data-hb]').forEach((tr) => updEdge(tr));
   }
@@ -581,6 +581,60 @@ function updEdge(tr) {
   el.textContent = e == null ? '' : e > 0 ? `Edge: you keep ${money(e)} if they win` : e < 0 ? `Warning: you'd lose ${money(-e)} if they win. Shop for better odds.` : 'Break even if they win';
 }
 document.addEventListener('input', (e) => { const tr = e.target.closest('#hdQ tr[data-hb]'); if (tr && e.target.classList.contains('hb-odds')) updEdge(tr); });
+/* Live odds from other books (The Odds API, free key saved in House controls). */
+const OA_SPORT = { nfl: 'americanfootball_nfl', ncaaf: 'americanfootball_ncaaf', ncaab: 'basketball_ncaab', nba: 'basketball_nba', mlb: 'baseball_mlb' };
+const OA_BOOK = { FanDuel: 'fanduel', BetMGM: 'betmgm', Caesars: 'williamhill_us', 'ESPN Bet': 'espnbet', DraftKings: 'draftkings' };
+const oaCache = {}; let oaLeft = '';
+async function oaSport(lg) {
+  const sk = OA_SPORT[lg], c = oaCache[sk];
+  if (c && Date.now() - c.at < 10 * 60e3) return c.data;
+  const url = `https://api.the-odds-api.com/v4/sports/${sk}/odds/?regions=us&markets=h2h,spreads,totals&oddsFormat=american&bookmakers=${Object.values(OA_BOOK).join(',')}&apiKey=${encodeURIComponent(house.oddsKey)}`;
+  const r = await fetch(url);
+  oaLeft = r.headers.get('x-requests-remaining') || oaLeft;
+  if (r.status === 401) throw new Error('The Odds API key was not accepted. Check it in House controls.');
+  if (r.status === 429 || r.status === 422) throw new Error('Out of free Odds API credits for this month, or the request was refused.');
+  if (!r.ok) throw new Error('Odds service error ' + r.status);
+  const data = await r.json();
+  oaCache[sk] = { at: Date.now(), data };
+  return data;
+}
+const nrm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const nameHit = (full, short) => { const f = nrm(full), s = nrm(short); return !!s && (f === s || f.startsWith(s + ' ') || f.includes(' ' + s + ' ') || f.endsWith(' ' + s) || f.startsWith(s)); };
+function oaFind(list, g) {
+  const t = Date.parse(g.start) || 0;
+  return list.find((ev) => Math.abs(Date.parse(ev.commence_time) - t) < 6 * 3600e3 && nameHit(ev.home_team, g.home) && nameHit(ev.away_team, g.away))
+    || list.find((ev) => Math.abs(Date.parse(ev.commence_time) - t) < 6 * 3600e3 && (nameHit(ev.home_team, g.home) || nameHit(ev.away_team, g.away)));
+}
+const fmtAm = (n) => (n > 0 ? '+' : '') + n;
+async function showBookOdds(tr) {
+  const b = bets.find((x) => x.id === tr.dataset.hb), book = tr.querySelector('.hb-book').value, inp = tr.querySelector('.hb-odds'), el = tr.querySelector('.hb-live');
+  if (!b || !el) return;
+  el.className = 'note hb-live';
+  if (book === 'DraftKings' && !house.oddsKey) { inp.value = baseOdds(b); el.textContent = ''; updEdge(tr); return; }
+  if (!OA_BOOK[book]) { el.textContent = book === 'Other' ? 'Type the odds you see.' : `No live feed for ${book}. Type the odds you see.`; return; }
+  if (!house.oddsKey) { el.textContent = 'Add your free Odds API key in GOD MODE, House controls, to see this book live.'; return; }
+  const g = rawGame(b.gameId);
+  if (!g || !OA_SPORT[g.lg] || !b.btype) { el.textContent = 'Live odds only work for bets on a listed game. Type the odds you see.'; return; }
+  el.textContent = `Loading ${book}…`;
+  try {
+    const ev = oaFind(await oaSport(g.lg), g);
+    const bk = ev && (ev.bookmakers || []).find((x) => x.key === OA_BOOK[book]);
+    if (!ev) { el.textContent = 'This game is not in the odds feed right now (it may have started).'; return; }
+    if (!bk) { el.textContent = `${book} has no odds posted for this game.`; return; }
+    const team = b.pick === 'home' ? ev.home_team : ev.away_team, mk = (k) => (bk.markets || []).find((m) => m.key === k);
+    let o = null, note = '';
+    if (b.btype === 'ml') o = mk('h2h')?.outcomes.find((x) => x.name === team);
+    else if (b.btype === 'spread') o = mk('spreads')?.outcomes.find((x) => x.name === team);
+    else if (b.btype === 'total') o = mk('totals')?.outcomes.find((x) => x.name.toLowerCase() === b.pick);
+    if (!o) { el.textContent = `${book} has no ${b.btype === 'ml' ? 'moneyline' : b.btype} for this game.`; return; }
+    if (b.btype !== 'ml' && o.point != null && +o.point !== +b.line) note = ` Different line: ${book} has ${b.btype === 'total' ? o.name + ' ' + o.point : team + ' ' + (o.point > 0 ? '+' : '') + o.point}, the bet is ${b.line > 0 && b.btype === 'spread' ? '+' : ''}${b.line}.`;
+    inp.value = fmtAm(o.price);
+    updEdge(tr);
+    el.textContent = `${book} live: ${fmtAm(o.price)}${o.point != null ? ' at ' + (b.btype === 'spread' && o.point > 0 ? '+' : '') + o.point : ''}.${note}${oaLeft ? ' ' + oaLeft + ' free credits left this month.' : ''}`;
+    if (note) el.classList.add('neg');
+  } catch (x) { el.textContent = errMsg(x); }
+}
+document.addEventListener('change', (e) => { const tr = e.target.closest('#hdQ tr[data-hb]'); if (tr && e.target.classList.contains('hb-book')) showBookOdds(tr); });
 document.addEventListener('click', async (e) => {
   const h = e.target.closest('[data-hedge]'), sk = e.target.closest('[data-skip]');
   if (!h && !sk) return;
@@ -683,7 +737,7 @@ function renderDues() {
   const c = cfg(), mem = c.members;
   if (document.activeElement?.closest('#cfgF') == null) {
     $('#cMembers').value = mem.join(', '); $('#cAmt').value = c.dues || ''; $('#cStart').value = c.duesStart || ''; $('#cBank').value = c.bank;
-    $('#cBoost').value = c.boost; $('#cMax').value = c.maxBet || ''; $('#cPlay').value = c.play; $('#cPause').value = c.paused ? 'paused' : 'open';
+    $('#cBoost').value = c.boost; $('#cMax').value = c.maxBet || ''; $('#cPlay').value = c.play; $('#cPause').value = c.paused ? 'paused' : 'open'; $('#cOddsKey').value = house.oddsKey || '';
   }
   if (!mem.length || !c.dues || !c.duesStart) { $('#duesT').innerHTML = '<tbody><tr><td class="muted" style="text-align:start">Set the members, weekly amount and start week in House controls (GOD MODE) to start tracking dues.</td></tr></tbody>'; $('#duesNote').textContent = ''; return; }
   const cur = weekStart(new Date()), start = weekStart(pd(c.duesStart)), weeks = [];
@@ -818,7 +872,7 @@ $('#cfgF').addEventListener('submit', async (e) => {
   try {
     const w = writeBatch(db);
     w.set(doc(db, 'config/public'), { ...pub, playC: Math.max(0, toC(+$('#cPlay').value || 0)), boost, maxWinC: toC(+$('#cMax').value || 0), paused: $('#cPause').value === 'paused' });
-    w.set(doc(db, 'config/house'), { ...house, members: mem, dues: r2(+$('#cAmt').value || 0), duesStart: $('#cStart').value || '', bankC: toC(+$('#cBank').value || 0) });
+    w.set(doc(db, 'config/house'), { ...house, members: mem, dues: r2(+$('#cAmt').value || 0), duesStart: $('#cStart').value || '', bankC: toC(+$('#cBank').value || 0), oddsKey: $('#cOddsKey').value.trim().slice(0, 100) });
     await w.commit();
     if (boostChanged) {
       // Re-price every upcoming game now rather than waiting for the next job run.

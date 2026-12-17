@@ -529,7 +529,7 @@ async function openHelp(id) {
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-help]'); if (b) openHelp(b.dataset.help); });
 
-const BOOKS = ['DraftKings', 'FanDuel', 'BetMGM', 'Caesars', 'ESPN Bet', 'Kalshi', 'Other'];
+const BOOKS = ['DraftKings', 'FanDuel', 'Fanatics', 'Kalshi', 'Novig', 'Polymarket'];
 function baseOdds(b) {
   const g = rawGame(b.gameId);
   if (!g || !b.btype) return '';
@@ -585,12 +585,12 @@ document.addEventListener('input', (e) => { const tr = e.target.closest('#hdQ tr
 // Pull the 32-character key out of whatever was pasted (people often paste a whole line from the email).
 function oaKeyOf(v) { v = String(v || '').trim(); return ((v.match(/[a-f0-9]{32}/i) || [])[0] || v).slice(0, 100); }
 const OA_SPORT = { nfl: 'americanfootball_nfl', ncaaf: 'americanfootball_ncaaf', ncaab: 'basketball_ncaab', nba: 'basketball_nba', mlb: 'baseball_mlb' };
-const OA_BOOK = { FanDuel: 'fanduel', BetMGM: 'betmgm', Caesars: 'williamhill_us', 'ESPN Bet': 'espnbet', DraftKings: 'draftkings' };
+const OA_BOOK = { DraftKings: ['draftkings'], FanDuel: ['fanduel'], Fanatics: ['fanatics'], Kalshi: ['kalshi'], Novig: ['novig'], Polymarket: ['polymarket_us', 'polymarket'] };
 const oaCache = {}; let oaLeft = '';
 async function oaSport(lg) {
   const sk = OA_SPORT[lg], c = oaCache[sk];
   if (c && Date.now() - c.at < 10 * 60e3) return c.data;
-  const url = `https://api.the-odds-api.com/v4/sports/${sk}/odds/?regions=us&markets=h2h,spreads,totals&oddsFormat=american&bookmakers=${Object.values(OA_BOOK).join(',')}&apiKey=${encodeURIComponent(oaKeyOf(house.oddsKey))}`;
+  const url = `https://api.the-odds-api.com/v4/sports/${sk}/odds/?markets=h2h,spreads,totals&oddsFormat=american&bookmakers=${Object.values(OA_BOOK).flat().join(',')}&apiKey=${encodeURIComponent(oaKeyOf(house.oddsKey))}`;
   const r = await fetch(url);
   oaLeft = r.headers.get('x-requests-remaining') || oaLeft;
   if (r.status === 401) throw new Error('The Odds API key was not accepted. Check it in House controls.');
@@ -621,7 +621,7 @@ async function showBookOdds(tr) {
   el.textContent = `Loading ${book}…`;
   try {
     const ev = oaFind(await oaSport(g.lg), g);
-    const bk = ev && (ev.bookmakers || []).find((x) => x.key === OA_BOOK[book]);
+    const bk = ev && OA_BOOK[book].map((k) => (ev.bookmakers || []).find((x) => x.key === k)).find(Boolean);
     if (!ev) { el.textContent = 'This game is not in the odds feed right now (it may have started).'; return; }
     if (!bk) { el.textContent = `${book} has no odds posted for this game.`; return; }
     const team = b.pick === 'home' ? ev.home_team : ev.away_team, mk = (k) => (bk.markets || []).find((m) => m.key === k);

@@ -564,7 +564,7 @@ function renderHedge() {
     $('#hdQ').innerHTML = q.length ? q.map((b) => {
       const base = baseOdds(b), started = b.start && Date.parse(b.start) <= Date.now(), be = base ? edgeOf(b, base, b.stakeA) : null;
       const when = b.start ? new Date(b.start).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
-      return `<tr data-hb="${esc(b.id)}"><td class="n">${b.num}</td><td><strong>${esc(b.a)}</strong>: ${esc(b.pickLabel || b.terms)}<div class="note">${esc(b.gameLabel || '')}</div></td><td>${esc(when)}${started ? ' <span class="st Disputed">started</span>' : ''}</td><td class="n">${money(b.stakeA)} / ${money(b.stakeB)}<div class="note">${esc(b.odds || '')}</div></td><td>${base ? `DraftKings ${esc(base)}<div class="note ${be >= 0 ? 'pos' : 'neg'}">edge ${sgn(be)} vs friend's price</div>` : '<span class="muted">Enter what you see</span>'}</td><td><div style="display:grid;gap:6px"><select class="hb-book" aria-label="Outside book">${BOOKS.map((x) => `<option>${x}</option>`).join('')}</select><input class="hb-odds" placeholder="Odds, e.g. -105 or +120" value="${esc(base)}" aria-label="Outside odds"><div class="note hb-edge"></div><div class="note hb-live"></div></div></td><td><div class="acts"><button class="sm pri" type="button" data-hedge="${esc(b.id)}">Mark hedged</button><button class="sm" type="button" data-skip="${esc(b.id)}">Skip</button></div></td></tr>`;
+      return `<tr data-hb="${esc(b.id)}"><td class="n">${b.num}</td><td><strong>${esc(b.a)}</strong>: ${esc(b.pickLabel || b.terms)}<div class="note">${esc(b.gameLabel || '')}</div></td><td>${esc(when)}${started ? ' <span class="st Disputed">started</span>' : ''}</td><td class="n">${money(b.stakeA)} / ${money(b.stakeB)}<div class="note">${esc(b.odds || '')}</div></td><td>${base ? `DraftKings ${esc(base)}<div class="note ${be >= 0 ? 'pos' : 'neg'}">edge ${sgn(be)} vs friend's price</div>` : '<span class="muted">Enter what you see</span>'}</td><td><div style="display:grid;gap:6px"><button class="sm" type="button" data-best>Best price</button><select class="hb-book" aria-label="Outside book">${BOOKS.map((x) => `<option>${x}</option>`).join('')}</select><input class="hb-odds" placeholder="Odds, e.g. -105 or +120" value="${esc(base)}" aria-label="Outside odds"><div class="note hb-edge"></div><div class="note hb-live"></div></div></td><td><div class="acts"><button class="sm pri" type="button" data-hedge="${esc(b.id)}">Mark hedged</button><button class="sm" type="button" data-skip="${esc(b.id)}">Skip</button></div></td></tr>`;
     }).join('') : '<tr><td colspan="7" class="muted">Nothing waiting.</td></tr>';
     document.querySelectorAll('#hdQ tr[data-hb]').forEach((tr) => updEdge(tr));
   }
@@ -586,18 +586,20 @@ document.addEventListener('input', (e) => { const tr = e.target.closest('#hdQ tr
 function oaKeyOf(v) { v = String(v || '').trim(); return ((v.match(/[a-f0-9]{32}/i) || [])[0] || v).slice(0, 100); }
 const OA_SPORT = { nfl: 'americanfootball_nfl', ncaaf: 'americanfootball_ncaaf', ncaab: 'basketball_ncaab', nba: 'basketball_nba', mlb: 'baseball_mlb' };
 const OA_BOOK = { DraftKings: ['draftkings'], FanDuel: ['fanduel'], Kalshi: ['kalshi'], Novig: ['novig'], Polymarket: ['polymarket_us', 'polymarket'] };
-const oaCache = {}; let oaLeft = '';
-async function oaSport(lg) {
-  const sk = OA_SPORT[lg], c = oaCache[sk];
-  if (c && Date.now() - c.at < 10 * 60e3) return c.data;
-  const url = `https://api.the-odds-api.com/v4/sports/${sk}/odds/?markets=h2h,spreads,totals&oddsFormat=american&bookmakers=${Object.values(OA_BOOK).flat().join(',')}&apiKey=${encodeURIComponent(oaKeyOf(house.oddsKey))}`;
+let oaLeft = '';
+const OA_MKT = { ml: 'h2h', spread: 'spreads', total: 'totals' };
+// One lookup = one sport + one market (1 credit) and returns every book. Cached 10 minutes, also across reloads.
+async function oaSport(lg, mkt) {
+  const sk = OA_SPORT[lg], ck = 'oa:' + sk + ':' + mkt;
+  try { const c = JSON.parse(sessionStorage.getItem(ck) || 'null'); if (c && Date.now() - c.at < 10 * 60e3) return c.data; } catch (_) {}
+  const url = `https://api.the-odds-api.com/v4/sports/${sk}/odds/?markets=${mkt}&oddsFormat=american&bookmakers=${Object.values(OA_BOOK).flat().join(',')}&apiKey=${encodeURIComponent(oaKeyOf(house.oddsKey))}`;
   const r = await fetch(url);
   oaLeft = r.headers.get('x-requests-remaining') || oaLeft;
   if (r.status === 401) throw new Error('The Odds API key was not accepted. Check it in House controls.');
   if (r.status === 429 || r.status === 422) throw new Error('Out of free Odds API credits for this month, or the request was refused.');
   if (!r.ok) throw new Error('Odds service error ' + r.status);
   const data = await r.json();
-  oaCache[sk] = { at: Date.now(), data };
+  try { sessionStorage.setItem(ck, JSON.stringify({ at: Date.now(), data })); } catch (_) {}
   return data;
 }
 const nrm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -608,35 +610,59 @@ function oaFind(list, g) {
     || list.find((ev) => Math.abs(Date.parse(ev.commence_time) - t) < 6 * 3600e3 && (nameHit(ev.home_team, g.home) || nameHit(ev.away_team, g.away)));
 }
 const fmtAm = (n) => (n > 0 ? '+' : '') + n;
+const fmtPt = (b, p) => (b.btype === 'spread' && p > 0 ? '+' : '') + p;
+// The price one book offers on this bet's side, and whether it's the same line.
+function oaQuote(b, ev, book) {
+  const bk = OA_BOOK[book].map((k) => (ev.bookmakers || []).find((x) => x.key === k)).find(Boolean);
+  if (!bk) return null;
+  const team = b.pick === 'home' ? ev.home_team : ev.away_team, m = (bk.markets || []).find((x) => x.key === OA_MKT[b.btype]);
+  const o = m && m.outcomes.find((x) => (b.btype === 'total' ? x.name.toLowerCase() === b.pick : x.name === team));
+  if (!o) return null;
+  return { book, price: o.price, point: o.point, same: b.btype === 'ml' || o.point == null || +o.point === +b.line };
+}
+async function oaEvent(b) {
+  const g = rawGame(b.gameId);
+  if (!g || !OA_SPORT[g.lg] || !OA_MKT[b.btype]) throw new Error('Live odds only work for bets on a listed game. Type the odds you see.');
+  const ev = oaFind(await oaSport(g.lg, OA_MKT[b.btype]), g);
+  if (!ev) throw new Error('This game is not in the odds feed right now (it may have started).');
+  return ev;
+}
+const leftTxt = () => (oaLeft ? ' ' + oaLeft + ' free credits left this month.' : '');
 async function showBookOdds(tr) {
   const b = bets.find((x) => x.id === tr.dataset.hb), book = tr.querySelector('.hb-book').value, inp = tr.querySelector('.hb-odds'), el = tr.querySelector('.hb-live');
   if (!b || !el) return;
   el.className = 'note hb-live';
   if (book === 'DraftKings' && !house.oddsKey) { inp.value = baseOdds(b); el.textContent = ''; updEdge(tr); return; }
-  if (!OA_BOOK[book]) { inp.value = ''; updEdge(tr); el.textContent = book === 'Other' ? 'Type the odds you see.' : `No free live feed for ${book} yet. Type the odds you see on their app.`; return; }
+  if (!OA_BOOK[book]) { inp.value = ''; updEdge(tr); el.textContent = 'Type the odds you see on their app.'; return; }
   if (!house.oddsKey) { el.textContent = 'Add your free Odds API key in GOD MODE, House controls, to see this book live.'; return; }
-  const g = rawGame(b.gameId);
-  if (!g || !OA_SPORT[g.lg] || !b.btype) { el.textContent = 'Live odds only work for bets on a listed game. Type the odds you see.'; return; }
   inp.value = ''; updEdge(tr);
   el.textContent = `Loading ${book}…`;
   try {
-    const ev = oaFind(await oaSport(g.lg), g);
-    const bk = ev && OA_BOOK[book].map((k) => (ev.bookmakers || []).find((x) => x.key === k)).find(Boolean);
-    if (!ev) { el.textContent = 'This game is not in the odds feed right now (it may have started).'; return; }
-    if (!bk) { el.textContent = `${book} has no odds posted for this game.`; return; }
-    const team = b.pick === 'home' ? ev.home_team : ev.away_team, mk = (k) => (bk.markets || []).find((m) => m.key === k);
-    let o = null, note = '';
-    if (b.btype === 'ml') o = mk('h2h')?.outcomes.find((x) => x.name === team);
-    else if (b.btype === 'spread') o = mk('spreads')?.outcomes.find((x) => x.name === team);
-    else if (b.btype === 'total') o = mk('totals')?.outcomes.find((x) => x.name.toLowerCase() === b.pick);
-    if (!o) { el.textContent = `${book} has no ${b.btype === 'ml' ? 'moneyline' : b.btype} for this game.`; return; }
-    if (b.btype !== 'ml' && o.point != null && +o.point !== +b.line) note = ` Different line: ${book} has ${b.btype === 'total' ? o.name + ' ' + o.point : team + ' ' + (o.point > 0 ? '+' : '') + o.point}, the bet is ${b.line > 0 && b.btype === 'spread' ? '+' : ''}${b.line}.`;
-    inp.value = fmtAm(o.price);
-    updEdge(tr);
-    el.textContent = `${book} live: ${fmtAm(o.price)}${o.point != null ? ' at ' + (b.btype === 'spread' && o.point > 0 ? '+' : '') + o.point : ''}.${note}${oaLeft ? ' ' + oaLeft + ' free credits left this month.' : ''}`;
-    if (note) el.classList.add('neg');
+    const q = oaQuote(b, await oaEvent(b), book);
+    if (!q) { el.textContent = `${book} has no ${b.btype === 'ml' ? 'moneyline' : b.btype} posted for this game.`; return; }
+    inp.value = fmtAm(q.price); updEdge(tr);
+    el.textContent = `${book} live: ${fmtAm(q.price)}${q.point != null ? ' at ' + fmtPt(b, q.point) : ''}.${q.same ? '' : ` Different line from the bet (${fmtPt(b, b.line)}).`}${leftTxt()}`;
+    if (!q.same) el.classList.add('neg');
   } catch (x) { el.textContent = errMsg(x); }
 }
+async function bestPrice(tr) {
+  const b = bets.find((x) => x.id === tr.dataset.hb), el = tr.querySelector('.hb-live');
+  if (!b || !el) return;
+  el.className = 'note hb-live';
+  if (!house.oddsKey) { el.textContent = 'Add your free Odds API key in GOD MODE, House controls, first.'; return; }
+  el.textContent = 'Checking all books…';
+  try {
+    const ev = await oaEvent(b), qs = Object.keys(OA_BOOK).map((k) => oaQuote(b, ev, k)).filter(Boolean);
+    const same = qs.filter((q) => q.same).sort((x, y) => ratioOf(fmtAm(y.price)) - ratioOf(fmtAm(x.price)));
+    if (!same.length) { el.textContent = qs.length ? 'No book has this exact line. ' + qs.map((q) => `${q.book} ${fmtAm(q.price)} at ${fmtPt(b, q.point)}`).join(', ') + '.' : 'No book has odds posted for this bet yet.'; return; }
+    const best = same[0];
+    tr.querySelector('.hb-book').value = best.book;
+    tr.querySelector('.hb-odds').value = fmtAm(best.price); updEdge(tr);
+    const others = qs.filter((q) => q !== best).map((q) => `${q.book} ${fmtAm(q.price)}${q.same ? '' : ' at ' + fmtPt(b, q.point)}`);
+    el.innerHTML = `<strong>Best: ${esc(best.book)} ${esc(fmtAm(best.price))}</strong>${others.length ? ' · ' + esc(others.join(', ')) : ''}.${esc(leftTxt())}`;
+  } catch (x) { el.textContent = errMsg(x); }
+}
+document.addEventListener('click', (e) => { const bp = e.target.closest('[data-best]'); if (bp) bestPrice(bp.closest('tr')); });
 document.addEventListener('change', (e) => { const tr = e.target.closest('#hdQ tr[data-hb]'); if (tr && e.target.classList.contains('hb-book')) showBookOdds(tr); });
 document.addEventListener('click', async (e) => {
   const h = e.target.closest('[data-hedge]'), sk = e.target.closest('[data-skip]');

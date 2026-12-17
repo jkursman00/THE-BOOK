@@ -79,14 +79,15 @@ export function parseGame(e) {
   return g;
 }
 
-// Bettable prices for one game. promo = {f:{...}} or null. Returns {key:{line,odds,r}}.
-export function buildPx(g, boost, promo) {
+// Bettable prices for one game: exactly the DraftKings line, or the house promo. promo = {f:{...}} or null.
+// Returns {key:{line,odds,r}}. The old customer boost is no longer applied (boost argument ignored).
+export function buildPx(g, _boost, promo) {
   const f = promo && promo.f ? { ...g, ...promo.f } : g;
   const isPromo = !!(promo && promo.f);
   const bo = (o) => {
     const r = ratioOf(o);
     if (!r) return null;
-    return isPromo || !boost ? toAm(r) : toAm(r * (1 + boost / 100));
+    return toAm(r);
   };
   const px = {};
   const put = (k, line, raw) => {

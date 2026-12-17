@@ -31,8 +31,8 @@ const DAYS_BACK = 1, DAYS_AHEAD = 5;
 const hash = (o) => createHash('sha1').update(JSON.stringify(o)).digest('hex').slice(0, 16);
 const log = (...a) => console.log(...a);
 
-// Defaults match the book's settings on 2026-12-12 (bankroll 100,000, boost 0.5%, 10,000 starting credits).
-const SEED_PUBLIC = { playC: 0, boost: 0.5, paused: false, maxWinC: 0, ntfy: TOPIC || 'thebook-' + randomBytes(9).toString('base64url').toLowerCase().replace(/[^a-z0-9]/g, '') };
+// Defaults: bankroll 100,000 BB, no boost (odds match DraftKings exactly), new players start at 0.
+const SEED_PUBLIC = { playC: 0, boost: 0, paused: false, maxWinC: 0, ntfy: TOPIC || 'thebook-' + randomBytes(9).toString('base64url').toLowerCase().replace(/[^a-z0-9]/g, '') };
 const SEED_HOUSE = { bankC: 10000000, members: ['Josh', 'Sam'], dues: 0, duesStart: '' };
 
 async function seed() {
@@ -40,7 +40,12 @@ async function seed() {
   const w = db.batch();
   let n = 0;
   if (!pub.exists) { w.set(pub.ref, SEED_PUBLIC); n++; }
-  else if (TOPIC && pub.data().ntfy !== TOPIC) { w.update(pub.ref, { ntfy: TOPIC }); n++; }
+  else {
+    const up = {};
+    if (TOPIC && pub.data().ntfy !== TOPIC) up.ntfy = TOPIC;
+    if (pub.data().boost) up.boost = 0; // odds always match DraftKings exactly
+    if (Object.keys(up).length) { w.update(pub.ref, up); n++; }
+  }
   if (!house.exists) { w.set(house.ref, SEED_HOUSE); n++; }
   if (!bk.exists) { w.set(bk.ref, { exposureC: 0, netC: 0 }); n++; }
   if (n) { await w.commit(); log('seeded', n, 'settings docs'); }
@@ -103,7 +108,7 @@ async function ntfy(title, body, tags = 'football') {
 
 async function main() {
   const pub = await seed();
-  const boost = +pub.boost || 0;
+  const boost = 0;
   const metaRef = db.doc('meta/sync');
   const meta = (await metaRef.get()).data() || {};
   const H = meta.h || {}, ODDS = meta.odds || {};

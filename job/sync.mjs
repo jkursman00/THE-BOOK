@@ -1,4 +1,4 @@
-// THE BOOK scheduled job (GitHub Actions, every 5 minutes). Play credits only.
+// THE BOOK sync job (GitHub Actions, nearly nonstop: odds about every minute). Play credits only.
 // 1. Seeds settings and the admin marker on first run.
 // 2. Pulls ESPN scoreboards, writes games/{lg-date} and the bettable line sheet lines/{gameId}.
 // 3. Settles open bets on finished games.
@@ -106,18 +106,27 @@ async function ntfy(title, body, tags = 'football') {
   } catch (e) { log('ntfy failed', e.message); }
 }
 
-async function main() {
-  const pub = await seed();
+// Shared state between passes. In loop mode promos, open bets and hedges come from live listeners
+// (Firestore only charges a read when something changes) and the sync bookkeeping stays in memory.
+const st = { H: null, ODDS: null, alert: 0, promos: null, open: null, hedged: null, lastMeta: 0 };
+const LOOP_MIN = +process.env.LOOP_MINUTES || 0;   // 0 = one pass and exit
+const FAST_DAYS = [0, 1];                           // refreshed every pass in loop mode
+const FULL_EVERY = 10;                              // full window (yesterday to +5 days) every N passes
+
+function listen() {
+  db.collection('promos').onSnapshot((q) => { const m = {}; for (const d of q.docs) { const v = d.data(); if (v && v.f && v.on !== false) m[d.id] = v; } st.promos = m; }, (e) => log('promos listener', e.message));
+  db.collection('bets').where('status', '==', 'Open').onSnapshot((q) => { st.open = q.docs; }, (e) => log('bets listener', e.message));
+  db.collection('hedges').onSnapshot((q) => { st.hedged = new Set(q.docs.map((d) => d.id)); }, (e) => log('hedges listener', e.message));
+}
+
+async function pass(full) {
+  if (!st.H) { const meta = (await db.doc('meta/sync').get()).data() || {}; st.H = meta.h || {}; st.ODDS = meta.odds || {}; st.alert = +meta.alert || 0; }
   const boost = 0;
-  const metaRef = db.doc('meta/sync');
-  const meta = (await metaRef.get()).data() || {};
-  const H = meta.h || {}, ODDS = meta.odds || {};
-  const nextH = {}, nextOdds = {};
-  const promos = {};
-  for (const d of (await db.collection('promos').get()).docs) {
-    const v = d.data();
-    if (v && v.f && v.on !== false) promos[d.id] = v;
-  }
+  const H = st.H, ODDS = st.ODDS;
+  // A partial pass keeps everything it did not re-fetch.
+  const nextH = full ? {} : { ...H }, nextOdds = full ? {} : { ...ODDS };
+  let promos = st.promos;
+  if (!promos) { promos = {}; for (const d of (await db.collection('promos').get()).docs) { const v = d.data(); if (v && v.f && v.on !== false) promos[d.id] = v; } }
 
   // ---- games and line sheet ----
   const allGames = new Map();
@@ -125,9 +134,10 @@ async function main() {
   const flush = async () => { if (ops) { await w.commit(); writes += ops; w = db.batch(); ops = 0; } };
   const put = async (ref, data) => { w.set(ref, data); ops++; if (ops >= 400) await flush(); };
   const del = async (ref) => { w.delete(ref); ops++; if (ops >= 400) await flush(); };
+  const days = full ? Array.from({ length: DAYS_BACK + DAYS_AHEAD + 1 }, (_, i) => i - DAYS_BACK) : FAST_DAYS;
 
   for (const [lg, path] of Object.entries(LEAGUES)) {
-    for (let d = -DAYS_BACK; d <= DAYS_AHEAD; d++) {
+    for (const d of days) {
       const iso = etDate(d);
       let data;
       try { data = await fetchBoard(lg, path, iso); } catch (e) { errors++; log('warn', e.message); continue; }
@@ -167,20 +177,21 @@ async function main() {
       }
     }
   }
-  // Remove old docs that dropped out of the window.
-  for (const k of Object.keys(H)) {
-    if (!(k in nextH)) {
-      if (errors) { nextH[k] = H[k]; continue; } // keep if a fetch failed this run
-      await del(db.doc(k));
+  // Remove old docs that dropped out of the window (full passes only).
+  if (full) {
+    for (const k of Object.keys(H)) {
+      if (!(k in nextH)) {
+        if (errors) { nextH[k] = H[k]; continue; } // keep if a fetch failed this run
+        await del(db.doc(k));
+      }
     }
   }
   await flush();
-  log(`games: ${allGames.size} in window, ${writes} docs written`);
 
   // ---- settle open bets on finished games ----
-  const open = await db.collection('bets').where('status', '==', 'Open').get();
+  const open = st.open || (await db.collection('bets').where('status', '==', 'Open').get()).docs;
   let settled = 0;
-  for (const s of open.docs) {
+  for (const s of open) {
     const b0 = s.data();
     const g = b0.gameId && allGames.get(String(b0.gameId));
     if (!g || g.state !== 'post' || !g.done) continue;
@@ -199,19 +210,47 @@ async function main() {
       settled++;
     } catch (e) { log('settle failed', s.id, e.message); }
   }
-  log(`settled ${settled} of ${open.size} open bets`);
 
   // ---- backup hedge alert ----
-  const hedged = new Set((await db.collection('hedges').get()).docs.map((d) => d.id));
-  const need = open.docs.filter((s) => {
+  const hedged = st.hedged || new Set((await db.collection('hedges').get()).docs.map((d) => d.id));
+  const need = open.filter((s) => {
     const b = s.data(), g = allGames.get(String(b.gameId));
     return b.uid && b.b === BOOK && !hedged.has(s.id) && !(g && g.state === 'post');
   }).length;
-  const last = +meta.alert || 0;
-  if (need > last) await ntfy('THE BOOK', `${need} friend bet${need === 1 ? '' : 's'} need hedging. Open the Hedge desk.`, 'warning');
+  if (need > st.alert) await ntfy('THE BOOK', `${need} friend bet${need === 1 ? '' : 's'} need hedging. Open the Hedge desk.`, 'warning');
 
-  await metaRef.set({ h: nextH, odds: nextOdds, alert: need, at: Date.now(), errors });
-  if (errors && !allGames.size) { console.error('ESPN fetch failed for every board'); process.exitCode = 1; }
+  // Save bookkeeping when something changed, and at least every 10 minutes (the daily check reads meta.at).
+  const changed = writes || need !== st.alert || JSON.stringify(nextH) !== JSON.stringify(H);
+  st.H = nextH; st.ODDS = nextOdds; st.alert = need;
+  if (changed || full || Date.now() - st.lastMeta > 10 * 60e3) {
+    await db.doc('meta/sync').set({ h: nextH, odds: nextOdds, alert: need, at: Date.now(), errors });
+    st.lastMeta = Date.now();
+  }
+  log(`${full ? 'full' : 'fast'} pass: ${allGames.size} games, ${writes} docs written, settled ${settled} of ${open.length} open bets${errors ? ', ' + errors + ' fetch warnings' : ''}`);
+  return { games: allGames.size, errors };
+}
+
+async function main() {
+  await seed();
+  if (!LOOP_MIN) {
+    const r = await pass(true);
+    if (r.errors && !r.games) { console.error('ESPN fetch failed for every board'); process.exitCode = 1; }
+    return;
+  }
+  // Loop mode: refresh today's and tomorrow's odds about every minute so prices follow DraftKings quickly.
+  listen();
+  const until = Date.now() + LOOP_MIN * 60e3;
+  let n = 0, lastSeed = Date.now();
+  while (Date.now() < until) {
+    const t0 = Date.now();
+    try { await pass(n % FULL_EVERY === 0); } catch (e) { log('pass failed:', e.message); }
+    n++;
+    if (Date.now() - lastSeed > 30 * 60e3) { try { await seed(); } catch (e) { log('seed failed:', e.message); } lastSeed = Date.now(); }
+    const wait = Math.max(5e3, 60e3 - (Date.now() - t0));
+    await new Promise((r) => setTimeout(r, wait));
+  }
+  log(`loop done after ${n} passes`);
+  process.exit(0);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

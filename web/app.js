@@ -39,7 +39,7 @@ const status = (t, keep) => {
 };
 const errMsg = (x) => {
   const c = x?.code || '';
-  if (c === 'permission-denied') return 'The book refused this. The line may have moved, the game may have started, or it is over your limit. Reload and try again.';
+  if (c === 'permission-denied') return 'The price may have just moved, the game may have started, or it is over your limit. Check the slip and try again.';
   if (c.includes('wrong-password') || c.includes('invalid-credential')) return 'That email and password do not match.';
   if (c.includes('user-not-found')) return 'No account uses that email.';
   if (c.includes('email-already-in-use')) return 'An account already uses that email. Sign in instead.';
@@ -1056,6 +1056,19 @@ function openSlip(s) {
   $('#dSlip').showModal();
   (pl ? $('#sSA') : $('#sA')).focus();
 }
+// Keep an open bet slip on the current price: if DraftKings moves while it is open, show the new price.
+function slipLive() {
+  if (!slip?.g || !slip.p || !$('#dSlip').open) return;
+  const key = slip.btype + '_' + slip.pick, g = gameById(slip.g.id), np = g?.px?.[key];
+  if (!np) { $('#sErr').textContent = 'Betting on this game just closed.'; $('#sGo').disabled = true; return; }
+  if (np.odds === slip.p.odds && np.line === slip.p.line) return;
+  const was = slip.p;
+  slip.g = g; slip.p = np;
+  updPick(); updSlip();
+  $('#sErr').textContent = '';
+  const lab = (p) => (slip.btype === 'ml' ? '' : pickLabelOf(g, slip.btype, slip.pick, p.line) + ' ') + p.odds;
+  $('#sCap').textContent = `DraftKings moved: ${lab(was)} is now ${lab(np)}. ` + $('#sCap').textContent;
+}
 function pickLabel() { if (!slip?.g) return ''; const L = slip.p ? slip.p.line : +$('#sLine').value || 0; return pickLabelOf(slip.g, slip.btype, slip.pick, L); }
 function updPick() { if (slip?.g) $('#slipPick').textContent = pickLabel(); }
 $('#sLine').addEventListener('input', updPick);
@@ -1213,7 +1226,7 @@ function start() {
   const uid = user.uid;
   sub(doc(db, 'config/public'), (s) => { if (s.exists()) pub = { ...pub, ...s.data() }; render(); });
   sub(collection(db, 'games'), (s) => { gdocs = {}; for (const d of s.docs) gdocs[d.id] = d.data(); render(); pollLive(); });
-  sub(collection(db, 'lines'), (s) => { lines = {}; for (const d of s.docs) lines[d.id] = d.data(); render(); });
+  sub(collection(db, 'lines'), (s) => { lines = {}; for (const d of s.docs) lines[d.id] = d.data(); render(); slipLive(); });
   sub(collection(db, 'promos'), (s) => { promos = {}; for (const d of s.docs) { const v = d.data(); if (v && v.f && v.on !== false) promos[d.id] = v; } render(); });
   if (isAdm) {
     sub(doc(db, 'config/house'), (s) => { if (s.exists()) house = { ...house, ...s.data() }; render(); });

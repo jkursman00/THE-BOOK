@@ -37,7 +37,7 @@ GitHub → this repo → **Settings** → **Secrets and variables** → **Action
 
 1. GitHub → **Actions** → **Deploy site and database rules** → **Run workflow**. Wait for the green check (about 2 minutes).
 2. Open `https://<your-project-id>.web.app` (the project ID is in Firebase **Project settings**). Create your account with the `ADMIN_EMAIL` address.
-3. GitHub → **Actions** → **Sync games and settle bets** → **Run workflow**. This loads the games and marks your account as the owner. After that it runs by itself every 5 minutes.
+3. GitHub → **Actions** → **Sync games and settle bets** → **Run workflow**. This loads the games and marks your account as the owner. After that it runs by itself nonstop, refreshing odds about every minute.
 4. Reload the site. You should see **GOD MODE**.
 
 ## 6. Turn on phone alerts

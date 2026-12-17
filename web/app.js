@@ -529,7 +529,7 @@ async function openHelp(id) {
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-help]'); if (b) openHelp(b.dataset.help); });
 
-const BOOKS = ['DraftKings', 'FanDuel', 'Fanatics', 'Kalshi', 'Novig', 'Polymarket'];
+const BOOKS = ['DraftKings', 'FanDuel', 'Kalshi', 'Novig', 'Polymarket'];
 function baseOdds(b) {
   const g = rawGame(b.gameId);
   if (!g || !b.btype) return '';

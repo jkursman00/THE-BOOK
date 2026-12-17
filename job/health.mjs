@@ -106,3 +106,5 @@ if (problems.length) {
   }
   process.exitCode = 1;
 } else console.log('\nAll checks passed.');
+// Open database connections would otherwise keep the process alive until the job times out.
+process.exit(process.exitCode || 0);

@@ -582,13 +582,15 @@ function updEdge(tr) {
 }
 document.addEventListener('input', (e) => { const tr = e.target.closest('#hdQ tr[data-hb]'); if (tr && e.target.classList.contains('hb-odds')) updEdge(tr); });
 /* Live odds from other books (The Odds API, free key saved in House controls). */
+// Pull the 32-character key out of whatever was pasted (people often paste a whole line from the email).
+function oaKeyOf(v) { v = String(v || '').trim(); return ((v.match(/[a-f0-9]{32}/i) || [])[0] || v).slice(0, 100); }
 const OA_SPORT = { nfl: 'americanfootball_nfl', ncaaf: 'americanfootball_ncaaf', ncaab: 'basketball_ncaab', nba: 'basketball_nba', mlb: 'baseball_mlb' };
 const OA_BOOK = { FanDuel: 'fanduel', BetMGM: 'betmgm', Caesars: 'williamhill_us', 'ESPN Bet': 'espnbet', DraftKings: 'draftkings' };
 const oaCache = {}; let oaLeft = '';
 async function oaSport(lg) {
   const sk = OA_SPORT[lg], c = oaCache[sk];
   if (c && Date.now() - c.at < 10 * 60e3) return c.data;
-  const url = `https://api.the-odds-api.com/v4/sports/${sk}/odds/?regions=us&markets=h2h,spreads,totals&oddsFormat=american&bookmakers=${Object.values(OA_BOOK).join(',')}&apiKey=${encodeURIComponent(house.oddsKey)}`;
+  const url = `https://api.the-odds-api.com/v4/sports/${sk}/odds/?regions=us&markets=h2h,spreads,totals&oddsFormat=american&bookmakers=${Object.values(OA_BOOK).join(',')}&apiKey=${encodeURIComponent(oaKeyOf(house.oddsKey))}`;
   const r = await fetch(url);
   oaLeft = r.headers.get('x-requests-remaining') || oaLeft;
   if (r.status === 401) throw new Error('The Odds API key was not accepted. Check it in House controls.');
@@ -872,7 +874,7 @@ $('#cfgF').addEventListener('submit', async (e) => {
   try {
     const w = writeBatch(db);
     w.set(doc(db, 'config/public'), { ...pub, playC: Math.max(0, toC(+$('#cPlay').value || 0)), boost, maxWinC: toC(+$('#cMax').value || 0), paused: $('#cPause').value === 'paused' });
-    w.set(doc(db, 'config/house'), { ...house, members: mem, dues: r2(+$('#cAmt').value || 0), duesStart: $('#cStart').value || '', bankC: toC(+$('#cBank').value || 0), oddsKey: $('#cOddsKey').value.trim().slice(0, 100) });
+    w.set(doc(db, 'config/house'), { ...house, members: mem, dues: r2(+$('#cAmt').value || 0), duesStart: $('#cStart').value || '', bankC: toC(+$('#cBank').value || 0), oddsKey: oaKeyOf($('#cOddsKey').value) });
     await w.commit();
     if (boostChanged) {
       // Re-price every upcoming game now rather than waiting for the next job run.

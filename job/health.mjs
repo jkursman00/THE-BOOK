@@ -53,6 +53,7 @@ async function checkData() {
   else if (ago(m.at) > 30) bad(`Games and odds have not refreshed for ${ago(m.at)} minutes (the odds job may be stuck)`);
   else ok(`games refreshed ${ago(m.at)} min ago`);
   if (m.errors) notes.push(`last run had ${m.errors} ESPN fetch warnings`);
+  if (m.props?.err) notes.push(`player props: ${m.props.err}`);
   // Bets that should have settled: open, on a game that has been final for over an hour.
   const games = new Map();
   for (const d of (await db.collection('games').get()).docs) for (const g of d.data().games || []) games.set(String(g.id), g);

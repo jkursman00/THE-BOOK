@@ -87,7 +87,8 @@ service cloud.firestore {
       let k0 = get(bkPath()).data;
       let k1 = getAfter(bkPath()).data;
       return b.keys().hasOnly(['uid', 'a', 'b', 'gameId', 'lg', 'btype', 'pick', 'line', 'odds', 'riskC', 'winC',
-                               'pickLabel', 'gameLabel', 'terms', 'start', 'status', 'createdAt', 'date', 'due'])
+                               'pickLabel', 'gameLabel', 'terms', 'start', 'status', 'createdAt', 'date', 'due', 'prop'])
+        && propOk(b, p)
         && b.uid == me() && b.a == u0.name && b.b == 'The Book'
         && b.status == 'Open' && b.createdAt == request.time
         && str(b.pickLabel, 80) && str(b.gameLabel, 120) && str(b.terms, 300) && str(b.date, 10) && str(b.due, 60)
@@ -99,6 +100,14 @@ service cloud.firestore {
         && u1.heldC == u0.heldC + b.riskC && u1.lastBet == id && avail(u1) >= 0
         && k1.exposureC == k0.exposureC + b.winC && k1.lastBet == id
         && house().bankC + k0.netC - k1.exposureC >= 0;
+    }
+    // A player prop bet carries who/what/which side ({n, s, o}) exactly as the line sheet lists it,
+    // so the job can grade it from the box score. Other bets carry no prop.
+    function propOk(b, p) {
+      return b.btype == 'prop'
+        ? b.prop is map && b.prop.keys().hasOnly(['n', 's', 'o'])
+          && b.prop.n == p.n && b.prop.s == p.s && b.prop.o == p.o
+        : !('prop' in b);
     }
     function playerCancelOk(id) {
       let b0 = resource.data;

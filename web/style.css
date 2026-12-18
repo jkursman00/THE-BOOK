@@ -186,3 +186,4 @@ footer nav a:hover{color:var(--ink);text-decoration:underline}
 .sk-line{height:18px}.sk-card{height:76px}.sk-game{height:150px}
 @keyframes shim{to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){.sk{animation:none}}
+.props td{vertical-align:middle}.props td:not(:first-child){width:96px}.props .ln{width:100%}

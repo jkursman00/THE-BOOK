@@ -7,7 +7,7 @@ import {
 } from './vendor/firebase.js';
 import {
   LG, LEAGUES, BOOK, PROMOK, r2, toC, ratioOf, toAm, scoreboardUrl, summaryUrl, parseGame, buildPx, grade,
-  fmtLine, pickLabelOf, settleDelta, finalText,
+  fmtLine, pickLabelOf, settleDelta, finalText, PROP_STATS, propLabel,
 } from './lib.js';
 import { buildBookXlsx } from './export.js';
 import { HELP } from './helper.js';
@@ -323,6 +323,7 @@ const FAQ = [
   ['How do I get more Book Bucks?', 'Ask the book owner. Deposits and withdrawals they post appear on your Funds tab.'],
   ['I forgot my password.', 'On the sign-in screen, choose Forgot password and enter your email. You will get a link to set a new one. Check your spam folder if it does not arrive.'],
   ['Who can see my bets?', 'You and the book owner. Other players cannot see your bets or your balance.'],
+  ['What are player props?', 'Bets on one player\'s numbers, like a quarterback\'s passing yards or a guard\'s points, over or under a line. Tap Player props on an NFL or NBA game. Prop prices refresh every few hours, so they can be a little behind the sportsbooks. They settle from the final ESPN box score, and if the player does not play the bet is a push.'],
   ['What is the Helper on each game?', "Tap Helper, or the lean shown under a game, for a plain-English breakdown of that game: what the spread, total and moneyline mean, what the odds imply, and a data lean for each bet type with the reasons shown (the market line, ESPN's matchup predictor, season records and scoring, plus injuries and line moves). Leans are automated estimates for entertainment, not advice, and they are often wrong."],
   ['What if a game is postponed or the result looks wrong?', 'Use Contact support below and explain the bet. The book owner reviews it and decides how to resolve it.'],
 ];
@@ -651,6 +652,7 @@ function oaQuote(b, ev, book) {
 }
 async function oaEvent(b) {
   const g = rawGame(b.gameId);
+  if (b.btype === 'prop') throw new Error('Live odds lookups cover game lines only. Type the player prop price you see.');
   if (!g || !OA_SPORT[g.lg] || !OA_MKT[b.btype]) throw new Error('Live odds only work for bets on a listed game. Type the odds you see.');
   const ev = oaFind(await oaSport(g.lg, OA_MKT[b.btype]), g);
   if (!ev) throw new Error('This game is not in the odds feed right now (it may have started).');
@@ -720,6 +722,7 @@ function renderBank() {
 }
 function liveText(b, g) {
   if (b.status !== 'Open' || !g || g.state === 'pre') return '';
+  if (b.btype === 'prop') return g.state === 'in' ? ' · <span class="livepill">in progress</span>' : ' · <span class="livepill">final, settling…</span>';
   const r = grade(b, g), who = r === 'Won' ? b.a : r === 'Lost' ? b.b : null;
   return g.state === 'in' ? ` · <span class="livepill ${r === 'Push' ? '' : 'pos'}">${who ? esc(who) + ' winning' : 'dead even'}</span>` : ' · <span class="livepill">final, settling…</span>';
 }
@@ -748,7 +751,8 @@ function renderBoard() {
   $('#gameList').removeAttribute('aria-busy');
   $('#gameList').innerHTML = Object.entries(byDay).map(([day, gs]) => `<div class="day">${esc(day)}</div><div class="games">${gs.map((g) => {
     const t = new Date(g.start).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-    const info = `<button type="button" class="sm" data-det="${esc(g.id)}" style="min-height:28px;margin-left:8px">Info</button>` + (g.state === 'pre' ? `<button type="button" class="sm" data-help="${esc(g.id)}" style="min-height:28px;margin-left:6px">Helper</button>` : '');
+    const nProps = propCount(g);
+    const info = `<button type="button" class="sm" data-det="${esc(g.id)}" style="min-height:28px;margin-left:8px">Info</button>` + (g.state === 'pre' ? `<button type="button" class="sm" data-help="${esc(g.id)}" style="min-height:28px;margin-left:6px">Helper</button>` : '') + (nProps ? `<button type="button" class="sm" data-props="${esc(g.id)}" style="min-height:28px;margin-left:6px">Player props (${nProps})</button>` : '');
     const hdr = g.state === 'in' ? `<span class="live">${esc(g.detail)}</span> <span class="note">· betting closed</span>` : g.state === 'post' ? `<span>${esc(g.detail || 'Final')}</span>` : g.locked ? `<span>${esc(t)}</span> <span class="note">· starting, betting closed</span>` : `<span>${esc(t)}</span>`;
     const showSc = g.state !== 'pre';
     const lead = (s) => (showSc && ((s === 'a' && g.as > g.hs) || (s === 'h' && g.hs > g.as)) ? ' lead' : '');
@@ -766,6 +770,49 @@ ${cell(g, 'ml_home', 'ml', 'home', (p) => p.odds)}
 </div>${hchip(g)}${gb.length ? `<div class="gbets">${gb.map((b) => `${esc(b.no)} ${esc(b.a)}: ${esc(b.pickLabel)} vs ${esc(b.b)}${liveText(b, g)}`).join('<br>')}</div>` : ''}</div>`;
   }).join('')}</div>`).join('') + more;
 }
+/* ---------- player props ---------- */
+// Line sheet entries prop_<pick>: { line, odds, r, n (player), s (stat), o (over/under), sd (a/h), bk }.
+const propKeys = (g) => Object.keys(g.px || {}).filter((k) => k.startsWith('prop_'));
+const propCount = (g) => propKeys(g).filter((k) => k.endsWith('_o')).length;
+let propsStat = 'all';
+function renderProps(id) {
+  const g = gameById(id);
+  if (!g) return;
+  const keys = propKeys(g);
+  if (!keys.length) { $('#pBody').innerHTML = `<h2 style="margin:0">${esc(g.away)} at ${esc(g.home)}</h2><p class="muted">Player props for this game are closed.</p>`; return; }
+  const stats = (PROP_STATS[g.lg] || []).filter((st) => keys.some((k) => g.px[k].s === st.s));
+  if (propsStat !== 'all' && !stats.some((st) => st.s === propsStat)) propsStat = 'all';
+  // One row per player and stat: Over and Under side by side.
+  const rows = {};
+  for (const k of keys) {
+    const p = g.px[k];
+    if (propsStat !== 'all' && p.s !== propsStat) continue;
+    const base = k.slice(5).replace(/_[ou]$/, '');
+    (rows[base] ??= { n: p.n, s: p.s, sd: p.sd, line: p.line, bk: p.bk })[p.o] = k.slice(5);
+  }
+  const order = Object.fromEntries(stats.map((st, i) => [st.s, i]));
+  const bySide = { a: [], h: [], '': [] };
+  for (const r of Object.values(rows)) (bySide[r.sd] || bySide['']).push(r);
+  const btn = (pick) => { if (!pick) return '<span class="ln off">–</span>'; const p = g.px['prop_' + pick]; return lineBtn(g, 'prop', pick, (p.o === 'over' ? 'O ' : 'U ') + p.line, p.odds, p.line, p.odds); };
+  const books = new Set(Object.values(rows).map((r) => r.bk));
+  let h = `<h2 style="margin:0">${esc(g.away)} at ${esc(g.home)}: player props</h2>`;
+  h += `<div class="chips" style="margin:10px 0 4px">${[['all', 'All'], ...stats.map((st) => [st.s, st.lab])].map(([k, l]) => `<button type="button" class="chip" data-pstat="${esc(k)}" data-pg="${esc(g.id)}" aria-pressed="${propsStat === k}">${esc(l)}</button>`).join('')}</div>`;
+  for (const [sd, label] of [['a', g.away], ['h', g.home], ['', 'Other players']]) {
+    const list = bySide[sd].sort((x, y) => x.n.localeCompare(y.n) || order[x.s] - order[y.s]);
+    if (!list.length) continue;
+    h += `<h3>${esc(label)}</h3><div class="scroll"><table class="tight props"><tbody>${list.map((r) => `<tr><td><strong>${esc(r.n)}</strong><div class="note">${esc(propLabel(r.s))}</div></td><td>${btn(r.over)}</td><td>${btn(r.under)}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  h += `<p class="note">Prices are ${books.has('consensus') ? (books.size > 1 ? 'DraftKings where posted, otherwise the market average' : 'the market average across sportsbooks') : 'DraftKings'} (SportsGameOdds), refreshed every few hours, so they can trail the live market. Bets settle from ESPN's final box score. A player who does not play is a push.</p>`;
+  $('#pBody').innerHTML = h;
+}
+function openProps(id) { propsStat = 'all'; renderProps(id); if (!$('#dProps').open) $('#dProps').showModal(); }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-props]');
+  if (b) { openProps(b.dataset.props); return; }
+  const c = e.target.closest('[data-pstat]');
+  if (c) { propsStat = c.dataset.pstat; renderProps(c.dataset.pg); }
+});
+
 function statusLabel(b) { return b.status === 'Won' ? 'Won · ' + b.a : b.status === 'Lost' ? 'Lost · ' + b.b + ' won' : b.status; }
 function renderBets() {
   const fs = $('#fStatus').value, ft = $('#fText').value.trim().toLowerCase();
@@ -1021,7 +1068,7 @@ function updSlip() {
   const pl = isPlayer(), vsBook = pl || isBook($('#sB').value), a = +$('#sSA').value, bkk = bank();
   $('#sSB').readOnly = vsBook;
   if (slip?.g) {
-    if (slip.p) $('#sOdds').value = slip.p.odds + (slip.g.promo ? ' (promo)' : ' (DraftKings)');
+    if (slip.p) $('#sOdds').value = slip.p.odds + (slip.btype === 'prop' ? ` (${slip.p.bk === 'consensus' ? 'market average' : 'DraftKings'})` : slip.g.promo ? ' (promo)' : ' (DraftKings)');
     else if (!vsBook) $('#sOdds').value = slip.btype === 'ml' && slip.odds ? slip.odds : 'Even';
   }
   if (a > 0 && (vsBook || !$('#sSB').dataset.touched)) $('#sSB').value = (Math.round(toC(a) * slipRatio()) / 100).toFixed(2);
@@ -1041,7 +1088,7 @@ function openSlip(s) {
     const g = s.g;
     $('#slipGame').innerHTML = `<span class="tls">${logo(g.al)}${logo(g.hl)}</span>${esc(`${LG[g.lg] || ''} · ${g.away} at ${g.home} · ${new Date(g.start).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`)}`;
     $('#sLine').value = s.line ?? '';
-    $('#sDue').value = 'Final score, ' + new Date(g.start).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    $('#sDue').value = (s.btype === 'prop' ? 'Final stats, ' : 'Final score, ') + new Date(g.start).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     $('#slipT').textContent = 'Bet slip';
   } else { $('#slipT').textContent = 'Custom bet'; $('#sOdds').value = 'Even'; }
   $('#sB').value = BOOK;
@@ -1066,10 +1113,10 @@ function slipLive() {
   slip.g = g; slip.p = np;
   updPick(); updSlip();
   $('#sErr').textContent = '';
-  const lab = (p) => (slip.btype === 'ml' ? '' : pickLabelOf(g, slip.btype, slip.pick, p.line) + ' ') + p.odds;
+  const lab = (p) => (slip.btype === 'ml' ? '' : pickLabelOf(g, slip.btype, slip.pick, p.line, p) + ' ') + p.odds;
   $('#sCap').textContent = `DraftKings moved: ${lab(was)} is now ${lab(np)}. ` + $('#sCap').textContent;
 }
-function pickLabel() { if (!slip?.g) return ''; const L = slip.p ? slip.p.line : +$('#sLine').value || 0; return pickLabelOf(slip.g, slip.btype, slip.pick, L); }
+function pickLabel() { if (!slip?.g) return ''; const L = slip.p ? slip.p.line : +$('#sLine').value || 0; return pickLabelOf(slip.g, slip.btype, slip.pick, L, slip.p); }
 function updPick() { if (slip?.g) $('#slipPick').textContent = pickLabel(); }
 $('#sLine').addEventListener('input', updPick);
 $('#sSA').addEventListener('input', updSlip);
@@ -1090,6 +1137,8 @@ document.addEventListener('click', (e) => {
     if (!g) return;
     $('#sSB').dataset.touched = '';
     const p = g.px[ln.dataset.t + '_' + ln.dataset.p] || null;
+    if (ln.dataset.t === 'prop' && !p) return;
+    if ($('#dProps').open) $('#dProps').close();
     openSlip({ g, btype: ln.dataset.t, pick: ln.dataset.p, line: ln.dataset.l === '' ? null : +ln.dataset.l, odds: ln.dataset.o, p });
     return;
   }
@@ -1126,8 +1175,11 @@ $('#fSlip').addEventListener('submit', async (e) => {
     if (slip.btype !== 'ml' && !slip.p && $('#sLine').value === '') { err.textContent = 'Enter the line.'; return; }
     const line = slip.p ? slip.p.line : slip.btype === 'ml' ? 0 : +$('#sLine').value;
     Object.assign(d, { gameId: g.id, lg: g.lg, btype: slip.btype, pick: slip.pick, line, pickLabel: pickLabel(), gameLabel: `${LG[g.lg] || ''}: ${g.away} at ${g.home}`, start: g.start });
-    const opp = slip.btype === 'total' ? (slip.pick === 'over' ? 'Under' : 'Over') + ' ' + line : (slip.pick === 'home' ? g.away : g.home) + (slip.btype === 'spread' ? ' ' + (line === 0 ? 'PK' : fmtLine(-line)) : ' to win');
-    d.terms = `${a} takes ${d.pickLabel}; ${d.b} takes ${opp}. Settles on the final score.`;
+    if (slip.btype === 'prop') d.prop = { n: slip.p.n, s: slip.p.s, o: slip.p.o };
+    const opp = slip.btype === 'prop' ? `${slip.p.o === 'over' ? 'Under' : 'Over'} ${line}` : slip.btype === 'total' ? (slip.pick === 'over' ? 'Under' : 'Over') + ' ' + line : (slip.pick === 'home' ? g.away : g.home) + (slip.btype === 'spread' ? ' ' + (line === 0 ? 'PK' : fmtLine(-line)) : ' to win');
+    d.terms = slip.btype === 'prop'
+      ? `${a} takes ${d.pickLabel}; ${d.b} takes ${opp}. Settles on the final box score; push if the player does not play.`
+      : `${a} takes ${d.pickLabel}; ${d.b} takes ${opp}. Settles on the final score.`;
     if (pl) d.start = lines[g.id]?.startIso || g.start;
   } else {
     d.terms = $('#sTerms').value.trim();

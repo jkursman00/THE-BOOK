@@ -30,6 +30,9 @@ jobs:
           ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           SITE_URL: ${{ vars.SITE_URL }}
+          # Player props (optional): free key from sportsgameodds.com. Leagues via the PROP_LEAGUES variable (default nba,nfl).
+          SGO_API_KEY: ${{ secrets.SGO_API_KEY }}
+          PROP_LEAGUES: ${{ vars.PROP_LEAGUES }}
           LOOP_MINUTES: '330'
         run: |
           if [ -z "$FIREBASE_SA" ]; then echo "FIREBASE_SA secret not set yet; skipping."; exit 0; fi

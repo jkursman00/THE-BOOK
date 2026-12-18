@@ -47,3 +47,11 @@ Install **ntfy** (App Store or Google Play). In GOD MODE, the **Phone alerts** c
 ## 7. Invite friends
 
 Send them the `web.app` link. They create an account with their email and get the starting credits set in House controls. On iPhone they can use Share → **Add to Home Screen** to get an app icon.
+
+## 8. Player props (optional, free)
+
+1. Sign up for the free plan at <https://sportsgameodds.com/pricing> and copy your API key.
+2. GitHub → this repo → **Settings** → **Secrets and variables** → **Actions** → **Secrets** → **New repository secret** → Name `SGO_API_KEY` → paste the key → **Add secret**.
+3. Props appear on NFL and NBA games (a **Player props** button on each game) within a few minutes of the next sync run. To change the leagues, add a repository **variable** `PROP_LEAGUES`, for example `nba,nfl,ncaab`.
+
+The free plan covers about 2,500 games a month, so props refresh every few hours. Upgrading the plan makes them refresh faster on its own.

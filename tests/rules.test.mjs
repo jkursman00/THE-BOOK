@@ -15,6 +15,8 @@ const px = {
   spread_away: { line: 2.5, odds: '-117', r: 100 / 117 },
   spread_home: { line: -2.5, odds: '-103', r: 100 / 103 },
   ml_away: { line: 0, odds: '+150', r: 1.5 },
+  prop_pyd_patrick_mahomes_1_nfl_o: { line: 262.5, odds: '-115', r: 100 / 115, n: 'Patrick Mahomes', s: 'pyd', o: 'over', sd: 'a', bk: 'DraftKings' },
+  prop_pyd_patrick_mahomes_1_nfl_u: { line: 262.5, odds: '-105', r: 100 / 105, n: 'Patrick Mahomes', s: 'pyd', o: 'under', sd: 'a', bk: 'DraftKings' },
 };
 
 before(async () => {
@@ -218,4 +220,32 @@ test('support messages: own only', async () => {
   await assertFails(setDoc(doc(db, 'msgs/m2'), { uid: 'alex', name: 'Sam', text: 'hi', at: serverTimestamp(), done: false }));
   await assertSucceeds(getDoc(doc(db, 'msgs/m1')));
   await assertFails(getDoc(doc(as('alex'), 'msgs/m1')));
+});
+
+function propBet(over = {}) {
+  return betDoc({
+    btype: 'prop', pick: 'pyd_patrick_mahomes_1_nfl_o', line: 262.5, odds: '-115', riskC: 11500, winC: 10000,
+    prop: { n: 'Patrick Mahomes', s: 'pyd', o: 'over' }, pickLabel: 'Patrick Mahomes Over 262.5 Passing yards',
+    terms: 'Sam takes Patrick Mahomes Over 262.5 Passing yards', ...over,
+  });
+}
+
+test('player prop at the line sheet price is accepted', async () => {
+  await assertSucceeds(placeBet(as('sam'), 'p1', propBet()));
+});
+
+test('player prop must match the line sheet player, stat and side', async () => {
+  const db = as('sam');
+  await assertFails(placeBet(db, 'p2', propBet({ prop: { n: 'Travis Kelce', s: 'pyd', o: 'over' } })));
+  await assertFails(placeBet(db, 'p3', propBet({ prop: { n: 'Patrick Mahomes', s: 'ryd', o: 'over' } })));
+  await assertFails(placeBet(db, 'p4', propBet({ prop: { n: 'Patrick Mahomes', s: 'pyd', o: 'under' } })));
+  await assertFails(placeBet(db, 'p5', propBet({ prop: { n: 'Patrick Mahomes', s: 'pyd', o: 'over', x: 1 } })));
+  await assertFails(placeBet(db, 'p6', propBet({ prop: null })));
+  await assertFails(placeBet(db, 'p7', propBet({ line: 250.5 })));
+  await assertFails(placeBet(db, 'p8', propBet({ odds: '+100', winC: 11500 })));
+  await assertFails(placeBet(db, 'p9', propBet({ pick: 'pyd_someone_else_o' })));
+});
+
+test('only prop bets may carry a prop', async () => {
+  await assertFails(placeBet(as('sam'), 'p10', betDoc({ prop: { n: 'Patrick Mahomes', s: 'pyd', o: 'over' } })));
 });
